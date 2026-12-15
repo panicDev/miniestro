@@ -1,0 +1,205 @@
+name: web-android-bench
+
+# The web benchmark on Chrome on an Android device: a KVM-accelerated Pixel 7 emulator (API 36,
+# the Google APIs image) on GitHub's Linux runners, one per group of flows, every tool taking
+# turns on the device's browser, Chromium's own build of the latest stable milestone by default
+# (miniestro --device android, Maestro through the browser app up to Chrome 157: from 158 it sees no
+# page, and the report says why). The app is served on the runner and reached from the device
+# through adb reverse. Then one report.
+on:
+  # A change to this workflow on the web branch runs it, five rounds a flow (a manual run needs
+  # the workflow on the default branch first).
+  push:
+    branches: [web]
+    paths: ['.github/workflows/web-android-bench.yml', 'bench/ci/run-web-android.sh', 'bench/web-flows/android/**']
+  workflow_dispatch:
+    inputs:
+      iterations:
+        description: Recorded runs per tool and scenario
+        default: "5"
+      only:
+        description: "Flows to run (comma-separated web/<flow>); empty for all, in groups"
+        default: ""
+      tools:
+        description: "Tools to run (comma-separated); empty for all"
+        default: ""
+      chromium:
+        description: "The Chromium build every tool drives: its x86_64 snapshot position (bench/ci/install-android-browser.sh; 1727419 is 158.0.8127.0); empty for the field's default, 1739839 (159.0.8154.0, the latest stable milestone); `chrome` for the image's own Chrome 133"
+        default: ""
+      diagnose:
+        description: "Non-empty: every 15 s keep the device's own screen and the window in focus (outputs/screens, memory.log), for a run that fails; not for a field's run"
+        default: ""
+      ab_base:
+        description: "A/B: a ref whose miniestro each job runs in turn with this one's, run by run on the same emulator (miniestro alone; read with miniestro-bench ab)"
+        default: ""
+
+env:
+  TAM_COMMIT: f4be1c456858b6c8bd4839053f5e267f75c937d8
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      groups: ${{ steps.plan.outputs.groups }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - id: plan
+        run: |
+          if [ -n "${{ inputs.only }}" ]; then
+            echo "${{ inputs.only }}" > groups.txt
+          else
+            ls bench/web-flows/*.yaml | xargs -n1 basename | sed 's/\.yaml$//' \
+              | awk '{ g[(NR-1) % 17] = g[(NR-1) % 17] (g[(NR-1) % 17] ? "," : "") "web/" $0 } END { for (i = 0; i < 17; i++) if (g[i]) print g[i] }' > groups.txt
+          fi
+          echo "groups=$(jq -R . groups.txt | jq -cs .)" >> "$GITHUB_OUTPUT"
+          cat groups.txt
+
+  bench:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      # Two flows a job: the emulator's crashes (a round run again each time) make a job slow.
+      max-parallel: 17
+      matrix:
+        group: ${{ fromJson(needs.plan.outputs.groups) }}
+    env:
+      BENCH_TOOLS: ${{ inputs.tools }}
+      BENCH_DIAGNOSE: ${{ inputs.diagnose }}
+      MINIESTRO_BENCH_WEB_DEVICE: android
+      EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -memory 4096 -noaudio -no-boot-anim -no-snapshot -no-metrics
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: web-android-bench
+      - name: Build
+        run: |
+          cargo build --release -p miniestro
+          cargo build --profile harness -p miniestro-bench
+      # A/B: the base ref's miniestro too, built in a worktree of its own (as web-bench does).
+      - name: Build the A/B base
+        if: inputs.ab_base != ''
+        run: |
+          git fetch --no-tags origin "${{ inputs.ab_base }}"
+          git worktree add ../base FETCH_HEAD
+          (cd ../base && cargo build --release -p miniestro)
+          echo "A/B base ${{ inputs.ab_base }}: $(git -C ../base rev-parse HEAD); PR: $(git rev-parse HEAD)"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            bench/tools/maestro-2.12.1
+            bench/web/app
+          key: web-android-bench-maestro-2.12.1-app-${{ env.TAM_COMMIT }}
+      - name: Set up the tools and the app
+        run: bash bench/ci/setup-web.sh
+      # The field's browser: Chromium's own x86_64 build of the latest stable milestone (the
+      # image's Chrome is 133), unless the run asks for another position or for `chrome`. Its
+      # version and package are added to the label (miniestro-bench, from the device).
+      - name: The Chromium build
+        env:
+          CHROMIUM: ${{ inputs.chromium }}
+        run: |
+          label="on a Pixel 7 emulator (API 36, Google APIs)"
+          if [ "$CHROMIUM" = chrome ]; then
+            echo "MINIESTRO_BENCH_BROWSER=Chrome $label" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          dir="$RUNNER_TEMP/chromium-${CHROMIUM:-default}"
+          bash bench/ci/install-android-browser.sh download "${CHROMIUM:-default}" "$dir"
+          echo "CHROMIUM_APK=$dir/ChromePublic.apk" >> "$GITHUB_ENV"
+          echo "MINIESTRO_ANDROID_BROWSER=org.chromium.chrome" >> "$GITHUB_ENV"
+          echo "MINIESTRO_BENCH_BROWSER=Chromium $label" >> "$GITHUB_ENV"
+      - name: KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        env:
+          MINIESTRO_BENCH_HOST: "GitHub ubuntu-latest runner (4 vCPU, 16 GB), Android emulator on KVM"
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
+          # A/B: this ref's miniestro and the base's (miniestro-base) take turns run by run, who
+          # goes first alternating by round (run-web-android.sh).
+          MINIESTRO_WEB_BASE_BIN: ${{ inputs.ab_base != '' && format('{0}/../base/target/release/miniestro', github.workspace) || '' }}
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          # Vulkan on: Chromium 159's GPU process needs it, and aborted at every start with
+          # `-feature -Vulkan` (45997623615). Chrome 133 drew with OpenGL with it off, as the
+          # emulator's software Vulkan took the emulator down sooner; room for Chrome and the
+          # tools' servers. The emulator still crashes every 4-13 min (API 35 and
+          # 36; SwiftShader, SwiftShader through ANGLE, the guest's own renderer; memory ample):
+          # the script starts it again and reruns the round it lost.
+          emulator-options: ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: bash bench/ci/run-web-android.sh "${{ matrix.group }}" "${{ inputs.iterations || '5' }}" "${{ inputs.ab_base != '' && 'miniestro,miniestro-base' || inputs.tools }}"
+      - name: Name the results
+        if: always()
+        run: |
+          name=$(echo "${{ matrix.group }}" | cut -d, -f1 | tr '/' '_')
+          echo "RESULT_NAME=$name" >> "$GITHUB_ENV"
+          [ -f results.json ] && mv results.json "results-$name.json" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: web-android-results-${{ env.RESULT_NAME }}
+          path: results-*.json
+          if-no-files-found: ignore
+      - name: Keep the emulator's crash reports
+        if: always()
+        run: mkdir -p outputs/emulator-crash && cp -r /tmp/android-runner/emu-crash* outputs/emulator-crash/ 2>/dev/null || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: web-android-outputs-${{ env.RESULT_NAME }}
+          path: outputs
+          if-no-files-found: ignore
+          retention-days: 7
+
+  report:
+    needs: bench
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: web-android-bench-report
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: web-android-results-*
+          path: results
+          merge-multiple: true
+      - name: Merge and report
+        run: |
+          ls results/*.json > /dev/null 2>&1 || { echo "no results"; exit 0; }
+          cargo build --profile harness -p miniestro-bench
+          target/harness/miniestro-bench merge web-android.json results/*.json
+          target/harness/miniestro-bench report web-android.json --no-readme --out report/web-android.html
+          if [ -n "${{ inputs.ab_base }}" ]; then
+            # The A/B reading: the PR build against the base, per flow and for the suite.
+            target/harness/miniestro-bench ab web-android.json | tee report/ab-web-android.txt
+            { echo "### A/B on the emulator (base ${{ inputs.ab_base }})"; echo '```'; cat report/ab-web-android.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: web-android-report
+          path: |
+            web-android.json
+            report/web-android.html
+            report/ab-web-android.txt
+          if-no-files-found: ignore

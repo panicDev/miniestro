@@ -1,0 +1,385 @@
+name: android-bench-windows
+
+# The Android benchmark on GitHub's Windows runners, laid out as on the reference Windows
+# machine: speedrun and miniestro's Linux build in WSL, everything else native, plus the native
+# Windows build of miniestro as a supplement. The emulator is accelerated by WHPX.
+on:
+  workflow_dispatch:
+    inputs:
+      iterations:
+        description: Recorded runs per tool and scenario
+        default: "5"
+      only:
+        description: "Scenario groups to run (separated by ';'); empty for all"
+        default: ""
+      tools:
+        description: "Tools to run (comma-separated); empty for all"
+        default: ""
+      ab_base:
+        description: "A/B: a ref whose native Windows miniestro each job runs in turn with this one's, run by run on the same emulator (miniestro-windows alone; results per side as miniestro-windows and miniestro-base)"
+        default: ""
+
+env:
+  TAM_COMMIT: f4be1c456858b6c8bd4839053f5e267f75c937d8
+  SPEEDRUN_APP: speedrun-bench-c2bd948be9b6.apk
+  WSL_DISTRO: Ubuntu-24.04
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      groups: ${{ steps.groups.outputs.groups }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Its flows folder alone: all a job reads of speedrun's repository (MINIESTRO_BENCH_APP_FLOWS).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: hubastard/speedrun
+          ref: v0.2.11
+          path: speedrun
+          sparse-checkout: bench/app/flows
+          sparse-checkout-cone-mode: true
+      - id: groups
+        run: |
+          {
+            echo "launch,navigate,scroll,input,assertions,taps,trivial,invalid"
+            # config.yaml is the folder's workspace config, not a flow.
+            for f in speedrun/bench/app/flows/*.yaml; do n=$(basename "$f" .yaml); [ "$n" = config ] || echo "app/$n"; done
+            for f in bench/tam-flows/*.yaml; do echo "tam/$(basename "$f" .yaml)"; done
+          } > groups.txt
+          # The longest jobs first (each group's minutes in the last full run: minutes-windows.txt),
+          # and the app flows of 60 minutes or less two or three to a job of up to 130 (the job
+          # limit is 360). The groups `only` names run as named, longest first.
+          pack="60 130"
+          only="${{ inputs.only }}"
+          if [ -n "$only" ]; then echo "$only" | tr ';' '\n' > groups.txt; pack=""; fi
+          bash bench/ci/plan.sh bench/ci/minutes-windows.txt $pack < groups.txt > matrix.txt
+          echo "groups=$(jq -R . matrix.txt | jq -cs .)" >> "$GITHUB_OUTPUT"
+          cat matrix.txt
+
+  # The same apps as the Linux benchmark's (the same cache).
+  apps:
+    runs-on: ubuntu-latest
+    steps:
+      - id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: apps
+          key: android-apps-${{ env.TAM_COMMIT }}-${{ env.SPEEDRUN_APP }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: tester-army/e2e
+          ref: ${{ env.TAM_COMMIT }}
+          path: e2e
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 17
+      # On a miss, its dependencies (pnpm's store, Gradle's downloads) from the last build's
+      # cache: only what is downloaded. The pinned commit and lockfile give the same app.
+      - if: steps.cache.outputs.cache-hit != 'true'
+        id: pnpm
+        working-directory: e2e
+        run: |
+          corepack enable
+          echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ${{ steps.pnpm.outputs.store }}
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: android-app-deps-linux-${{ env.TAM_COMMIT }}
+          restore-keys: android-app-deps-linux-
+      - if: steps.cache.outputs.cache-hit != 'true'
+        name: Build the tester-army benchmark app
+        working-directory: e2e
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          cd apps/mobile-benchmark
+          CI=1 npx expo prebuild --platform android --no-install
+          cd android && ./gradlew assembleRelease --no-daemon -q
+          mkdir -p "$GITHUB_WORKSPACE/apps"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/apps/mobile-benchmark.apk"
+      - if: steps.cache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download bench-app -R hubastard/speedrun -p "$SPEEDRUN_APP" -O apps/speedrun-bench.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-apps
+          path: apps
+          # APKs are zip archives already.
+          compression-level: 0
+
+  # miniestro's Linux build (static, for WSL) and the agent jar both miniestro builds carry: the
+  # benchmark refuses two builds with different agents.
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: x86_64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: |
+          sudo apt-get install -y -q musl-tools lld
+          # The build script runs again, so it writes the agent jar: a build the cache restored
+          # whole leaves it out.
+          touch crates/miniestro/build.rs
+          mkdir -p out
+          sh bench/ci/build-linux.sh out/miniestro
+          jar=$(find target/x86_64-unknown-linux-musl -name miniestro-agent.jar -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2)
+          if [ -z "$jar" ]; then echo "::error::no miniestro-agent.jar under target/x86_64-unknown-linux-musl"; exit 1; fi
+          cp "$jar" out/
+      # A/B: the base ref's agent jar too (its Windows build embeds it), built in a worktree.
+      - name: Build the A/B base's agent
+        if: inputs.ab_base != ''
+        run: |
+          git fetch --no-tags origin "${{ inputs.ab_base }}"
+          git worktree add ../base FETCH_HEAD
+          (cd ../base && sh bench/ci/build-linux.sh "$OLDPWD/out/miniestro-base")
+          jar=$(find ../base/target/x86_64-unknown-linux-musl -name miniestro-agent.jar -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2)
+          if [ -z "$jar" ]; then echo "::error::no miniestro-agent.jar for the A/B base"; exit 1; fi
+          cp "$jar" out/miniestro-agent-base.jar
+          rm out/miniestro-base
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: miniestro-linux
+          path: out
+
+  # The harness for the report job, built on Linux while the bench jobs run: the report job
+  # starts after the last of them, and only merges and renders.
+  harness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: |
+          cargo build --profile harness -p miniestro-bench
+          mkdir -p bin && cp target/harness/miniestro-bench bin/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: harness-linux
+          path: bin
+
+  # miniestro for Windows (with the Linux build's agent) and the harness, built once for every bench
+  # job: the same source, toolchain and agent give the same binaries, and each job built them for
+  # minutes. The harness only starts and times processes: the harness profile (no LTO); miniestro,
+  # which is measured, stays on release.
+  windows-build:
+    needs: linux
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: miniestro-linux
+          path: linux
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: miniestro for Windows, with the Linux build's agent, and the harness
+        shell: pwsh
+        run: |
+          $env:MINIESTRO_AGENT_JAR = "${{ github.workspace }}\linux\miniestro-agent.jar"
+          cargo build --release -p miniestro
+          if ($LASTEXITCODE -ne 0) { throw "the miniestro build failed" }
+          cargo build --profile harness -p miniestro-bench
+          if ($LASTEXITCODE -ne 0) { throw "the harness build failed" }
+          New-Item -ItemType Directory -Force bin | Out-Null
+          Copy-Item target\release\miniestro.exe, target\harness\miniestro-bench.exe bin
+      # A/B: the base ref's native build too, with its own agent, in a worktree of its own.
+      - name: Build the A/B base
+        if: inputs.ab_base != ''
+        shell: pwsh
+        run: |
+          git fetch --no-tags origin "${{ inputs.ab_base }}"
+          git worktree add ../base FETCH_HEAD
+          $env:MINIESTRO_AGENT_JAR = "${{ github.workspace }}\linux\miniestro-agent-base.jar"
+          Push-Location ../base
+          cargo build --release -p miniestro
+          if ($LASTEXITCODE -ne 0) { throw "the A/B base's build failed" }
+          Pop-Location
+          Copy-Item ..\base\target\release\miniestro.exe bin\miniestro-base.exe
+          Write-Output "A/B base ${{ inputs.ab_base }}: $(git -C ../base rev-parse HEAD); PR: $(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: windows-binaries
+          path: bin
+
+  bench:
+    needs: [plan, apps, linux, windows-build]
+    runs-on: windows-latest
+    # The software-rendered emulator is slow: the tools take turns for hours on some scenarios.
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      # Room left for the other workflows: an account runs 20 jobs at once (5 on macOS).
+      max-parallel: 14
+      matrix:
+        group: ${{ fromJson(needs.plan.outputs.groups) }}
+    env:
+      MINIESTRO_BENCH_WSL: Ubuntu-24.04
+      MINIESTRO_BENCH_HOST: "GitHub windows-latest runner (4 vCPU, 16 GB), Android emulator on WHPX"
+      MINIESTRO_BENCH_NOT_MEASURED: "speedrun, which runs on Linux and macOS only, so here in WSL: under WSL 1 it finds no flows, and WSL 2 cannot reach the emulator's adb-forwarded ports on GitHub's Windows runners (mirrored networking is unsupported there)"
+      MINIESTRO_BENCH_GPU: software GPU (SwiftShader)
+      MINIESTRO_BENCH_APP_FLOWS: ${{ github.workspace }}\speedrun\bench\app\flows
+      MINIESTRO_LINUX_DIR: ${{ github.workspace }}\linux
+      # The tools to set up (setup-windows.ps1): those of the tools input; all when empty.
+      BENCH_TOOLS: ${{ inputs.tools }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # The emulator first: it cold-boots for minutes, and everything below is set up while it
+      # does (run-android-windows.ps1 waits for it). Its system image (~1.5 GB from sdkmanager
+      # a job) from the cache, keyed on the revision sdkmanager installs now, and saved before
+      # the emulator opens it. Java 17 first: sdkmanager and avdmanager need it.
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: The system image's revision
+        id: sdk
+        shell: pwsh
+        run: ./bench/ci/emulator-windows.ps1 -Step key
+      - if: steps.sdk.outputs.key != ''
+        id: image
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ steps.sdk.outputs.dir }}
+          key: ${{ steps.sdk.outputs.key }}
+      - name: The emulator and system image
+        shell: pwsh
+        run: ./bench/ci/emulator-windows.ps1 -Step install
+      - if: steps.sdk.outputs.key != '' && steps.image.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ steps.sdk.outputs.dir }}
+          key: ${{ steps.sdk.outputs.key }}
+      - name: The emulator, booting
+        shell: pwsh
+        run: ./bench/ci/emulator-windows.ps1 -Step boot
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: hubastard/speedrun
+          ref: v0.2.11
+          path: speedrun
+          sparse-checkout: bench/app/flows
+          sparse-checkout-cone-mode: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: miniestro-linux
+          path: linux
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: windows-binaries
+          path: target/release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: android-apps
+          path: ${{ runner.temp }}/apps
+      # WSL 1: it shares Windows' localhost, where the Windows adb server opens each tool's
+      # forwarded port. (speedrun does not run under WSL 1's kernel, and WSL 2's mirrored
+      # networking, which would reach those ports, is not available on these runners
+      # (ConfigureNetworking 0x803b0015): speedrun has no Windows field.)
+      # GNU time for the WSL timer; the downloads into WSL (platform-tools, speedrun) are made on
+      # the Windows side.
+      - uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7
+        with:
+          distribution: Ubuntu-24.04
+          wsl-version: 1
+          additional-packages: time
+      # The Linux platform-tools for adb in WSL, pinned (setup-windows.ps1), from the cache.
+      - if: env.BENCH_TOOLS == '' || contains(format(',{0},', env.BENCH_TOOLS), ',miniestro,') || contains(format(',{0},', env.BENCH_TOOLS), ',speedrun,')
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: bench/tools/platform-tools_r37.0.1-linux.zip
+          key: platform-tools-linux-r37.0.1
+      - name: The competitors
+        shell: pwsh
+        run: ./bench/ci/setup-windows.ps1
+      - name: Run
+        shell: pwsh
+        # A/B: this ref's native build and the base's (miniestro-base) take turns run by run on
+        # this emulator, the harness alternating who goes first by round.
+        run: |
+          if ("${{ inputs.ab_base }}") {
+            $env:MINIESTRO_AB_BASE_BIN = "${{ github.workspace }}\target\release\miniestro-base.exe"
+            $env:MINIESTRO_AB_BASE_OF = "miniestro-windows"   # MINIESTRO_AB_BASE_OF=miniestro-windows
+            ./bench/ci/run-android-windows.ps1 -Scenarios "${{ matrix.group }}" -Iterations "${{ inputs.iterations }}" -Tools "miniestro-windows,miniestro-base"
+          } else {
+            ./bench/ci/run-android-windows.ps1 -Scenarios "${{ matrix.group }}" -Iterations "${{ inputs.iterations }}" -Tools "${{ inputs.tools }}"
+          }
+      - name: Name the results
+        if: always()
+        shell: bash
+        run: |
+          name=$(echo "${{ matrix.group }}" | tr '/,' '__' | cut -c1-60)
+          echo "RESULT_NAME=$name" >> "$GITHUB_ENV"
+          [ -f results.json ] && mv results.json "results-$name.json" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: results-${{ env.RESULT_NAME }}
+          path: results-*.json
+          if-no-files-found: ignore
+      # Each run's whole output, for why one failed (the results keep only its last lines).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: outputs-${{ env.RESULT_NAME }}
+          path: outputs
+          if-no-files-found: ignore
+      # miniestro's debug folders, a failed flow's screenshot and screen and what a flow saved,
+      # without videos, kept a week: the Windows build's (~/.miniestro/tests) and the Linux build's
+      # (run in WSL as root: /root/.miniestro/tests).
+      - name: miniestro's debug folders
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: ./bench/ci/debug-windows.ps1 -Out miniestro-debug
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: debug-${{ env.RESULT_NAME }}
+          path: miniestro-debug
+          if-no-files-found: ignore
+          retention-days: 7
+
+  report:
+    needs: [bench, harness]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Merging JSON and writing a page: the harness built while the bench jobs ran.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: harness-linux
+          path: target/harness
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: results-*
+          path: results
+          merge-multiple: true
+      - name: Merge and report
+        run: |
+          chmod +x target/harness/miniestro-bench
+          target/harness/miniestro-bench merge android-windows.json results/*.json
+          target/harness/miniestro-bench report android-windows.json --no-readme --out report/android-windows.html
+          if [ -n "${{ inputs.ab_base }}" ]; then
+            # The A/B reading: the PR's native build against the base's, per scenario and suite.
+            target/harness/miniestro-bench ab android-windows.json --pr miniestro-windows | tee report/ab-android-windows.txt
+            { echo "### A/B Android, Windows runner (base ${{ inputs.ab_base }})"; echo '```'; cat report/ab-android-windows.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-windows-report
+          path: |
+            android-windows.json
+            report/android-windows.html
+            report/ab-android-windows.txt

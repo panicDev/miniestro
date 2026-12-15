@@ -1,0 +1,27 @@
+# Host-side micro-benchmarks of miniestro, run under CodSpeed. A crate of their own: as a dev-dependency
+# of miniestro, divan switched on regex's default features in every miniestro test build, and the size
+# test (which measures the binary `cargo test --release` builds) saw ~490 KB that the release has not.
+[package]
+name = "miniestro-hotpaths"
+description = "Host-side hot-path micro-benchmarks of miniestro"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+miniestro = { path = "../miniestro" }
+
+[dev-dependencies]
+divan = { version = "6.0.0", package = "codspeed-divan-compat" }
+# Encodes the screenshot the PNG benchmarks read.
+png = "0.18"
+# Builds the screen replies the parsing benchmarks read.
+serde_json = "1"
+
+[[bench]]
+name = "core"
+harness = false

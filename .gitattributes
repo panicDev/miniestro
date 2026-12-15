@@ -1,0 +1,8 @@
+# Text the binary embeds (include_str!) is checked out with LF on every system: with Git's
+# core.autocrlf on Windows it came out CRLF, and a binary built there installed a SKILL.md with
+# CRLF line ends.
+crates/miniestro/src/SKILL.md text eol=lf
+crates/miniestro/src/prelude.js text eol=lf
+crates/miniestro/src/web_screen.js text eol=lf
+crates/miniestro/src/web_tracker.js text eol=lf
+crates/miniestro/src/faker/data.txt text eol=lf

@@ -1,0 +1,75 @@
+name: ci
+
+# Every test that needs no device, on Linux (the Windows build is the author's machine; the iOS
+# simulator tests are ios.yml's).
+on:
+  push:
+    branches: [main, ios]
+  pull_request:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      # The Android SDK and a JDK come with the runner: build.rs builds the agent from them.
+      - name: Tests
+        run: cargo test --workspace
+
+  # Lints on the workspace's `rust-version` (Cargo.toml), so a new release's lints show up only
+  # when that is moved on. Only here: a rust-toolchain.toml would change the compiler the
+  # benchmarks build with.
+  clippy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: The workspace's Rust version
+        id: msrv
+        run: echo "version=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: ${{ steps.msrv.outputs.version }}
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      # The Android SDK and a JDK come with the runner: build.rs builds the agent from them.
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+  # Counts instructions, not seconds: a busy runner cannot hide a regression the way the
+  # wall-clock budgets in tests/png.rs did. The repository has to be linked to CodSpeed once
+  # (github.com/apps/codspeed), and a public repository needs no token: the action below
+  # authenticates with OpenID Connect.
+  benchmarks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Benchmarks
+        uses: CodSpeedHQ/action@ca909ca8b60401c041f627a1d9117aa90dce9524 # v5
+        with:
+          run: cargo bench -p miniestro-hotpaths
+          mode: simulation
+
+  # A new RUSTSEC entry reaches main unseen without this. `--deny warnings` makes an
+  # unmaintained or yanked dependency fail too, so the one ignore below is deliberate:
+  # RUSTSEC-2024-0449 is unsafe-libyaml, pulled in by serde_yaml, with no fixed release.
+  # Task 5.3 replaces serde_yaml; delete the ignore with it.
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2
+        with:
+          tool: cargo-audit
+      - run: cargo audit --deny warnings --ignore RUSTSEC-2024-0449

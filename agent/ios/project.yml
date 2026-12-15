@@ -1,0 +1,71 @@
+# The iOS agent and its fixture app, as an XcodeGen spec (`xcodegen generate` writes
+# MiniestroAgent.xcodeproj). Simulator builds need no signing: CODE_SIGNING_ALLOWED=NO.
+name: MiniestroAgent
+options:
+  bundleIdPrefix: dev.miniestro
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: YES
+    CODE_SIGN_STYLE: Manual
+targets:
+  # The UI tests' host: XCUITest needs an app to attach to; the agent drives any app.
+  MiniestroHost:
+    type: application
+    platform: iOS
+    sources: [Host]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.miniestro.host
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+  # The agent: one UI test that serves the host's requests until told to quit.
+  MiniestroAgent:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Agent]
+    dependencies:
+      - target: MiniestroHost
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.miniestro.agent
+        TEST_TARGET_NAME: MiniestroHost
+      configs:
+        Release:
+          # No run-time exclusivity checks in the build that runs (the scheme tests Release): the
+          # walk touches class properties and statics on every node, and the agent's one thread
+          # makes no overlapping access. The compile-time checks stay.
+          OTHER_SWIFT_FLAGS: "-enforce-exclusivity=unchecked"
+  # An app of the surfaces the device tests exercise: a form, a long list, a deep link.
+  MiniestroFixture:
+    type: application
+    platform: iOS
+    sources: [Fixture]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.miniestro.fixture
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: The device tests ask for it.
+    info:
+      path: Fixture/Info.plist
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [miniestro-fixture]
+        UILaunchScreen: {}
+schemes:
+  MiniestroAgent:
+    build:
+      targets:
+        MiniestroAgent: [test]
+    test:
+      # Optimised: the agent walks and encodes every screen it reads.
+      config: Release
+      targets: [MiniestroAgent]
+      # Its one test serves until stopped: XCTest's screenshots and attachments for each XCTest
+      # call would pile up all its life.
+      captureScreenshotsAutomatically: false
+  MiniestroFixture:
+    build:
+      targets:
+        MiniestroFixture: all

@@ -1,0 +1,4 @@
+# rustfmt's style edition follows the language edition, so moving the workspace to 2024 would
+# reformat 313 places (every `use` group, mostly). The tree was formatted once in Sprint 0
+# (b1cbf87); taking the 2024 style is its own change (F-CLEAN-013), not part of the edition bump.
+style_edition = "2021"

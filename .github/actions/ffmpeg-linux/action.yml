@@ -1,0 +1,26 @@
+name: ffmpeg (Linux)
+description: >-
+  The apt install that gives a web recording its video. Shared by the coverage and web
+  workflows, which had the same step twice.
+
+# A web recording is Chrome's screencast made a video by ffmpeg.
+#
+# Twice it hung for the whole step: apt waiting on dpkg's lock while the runner's own updates
+# held it, so the lock is waited for a while and the package lists are refreshed. The runner's
+# sudo no longer takes -E (it ignores it with a warning, apt then ran without DEBIAN_FRONTEND,
+# asked a question nobody answers, and the step timed out), so the variable is given to apt
+# itself. A mirror that does not answer is given 30 s, three times, over IPv4: with apt's 120 s
+# default the step sat silent for its whole ten minutes, some days one run in ten. What apt says
+# is shown as it says it, not through a pipe, which delivered only the last lines and hid where
+# it stopped (and a step's shell has no pipefail, so a failed install inside one passes). The man
+# pages' index is not rebuilt after the install: it is a trigger that can take minutes.
+runs:
+  using: composite
+  steps:
+    - name: apt
+      shell: bash
+      run: |
+        sudo rm -f /var/lib/man-db/auto-update
+        apt="sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 -o Acquire::ForceIPv4=true -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=3"
+        $apt update -q || echo "the package lists could not all be refreshed: installing from those there are"
+        $apt install -y -q --no-install-recommends ffmpeg

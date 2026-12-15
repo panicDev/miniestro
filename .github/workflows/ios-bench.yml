@@ -1,0 +1,392 @@
+name: ios-bench
+
+# The iOS benchmark on GitHub's macOS runners: one job per group of scenarios, each on its own
+# booted simulator with every tool taking turns on it, then one report from all.
+on:
+  workflow_dispatch:
+    inputs:
+      iterations:
+        description: Recorded runs per tool and scenario
+        default: "5"
+      only:
+        description: "Scenario groups to run (separated by ';'); empty for all"
+        default: ""
+      tools:
+        description: "Tools to run (comma-separated); empty for the default set"
+        default: ""
+      trace:
+        description: "Each tool prints where its time goes (speedrun's SPEEDRUN_DEBUG, miniestro's MINIESTRO_IOS_TRACE): for comparing, not for the results"
+        type: boolean
+        default: false
+      ab_base:
+        description: "A/B: a ref whose miniestro each job runs in turn with this one's, run by run on the same simulator (miniestro alone; results per side)"
+        default: ""
+
+env:
+  TAM_COMMIT: f4be1c456858b6c8bd4839053f5e267f75c937d8
+  SPEEDRUN_APP: speedrun-bench-c2bd948be9b6-ios-simulator.zip
+  # The default set: every tool, as a field compares them all in the same jobs.
+  TOOLS: miniestro,speedrun,maestro
+  # The same toolchain, Xcode and simulator runtime for every job and every batch: a runner
+  # image update otherwise changes them between batches that are compared.
+  RUST_TOOLCHAIN: "1.99.1"
+  XCODE: newest-26
+  IOS_RUNTIME: "26.2"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      groups: ${{ steps.groups.outputs.groups }}
+      tools: ${{ steps.groups.outputs.tools }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Its flows folder alone: all a job reads of speedrun's repository (MINIESTRO_BENCH_APP_FLOWS).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: hubastard/speedrun
+          ref: v0.2.11
+          path: speedrun
+          sparse-checkout: bench/app/flows
+          sparse-checkout-cone-mode: true
+      - id: groups
+        run: |
+          {
+            # The Settings scenarios each a job of their own; the two quick ones together.
+            for g in launch navigate scroll input assertions taps "trivial,invalid"; do echo "$g"; done
+            # config.yaml is the folder's workspace config, not a flow.
+            for f in speedrun/bench/app/flows/*.yaml; do n=$(basename "$f" .yaml); [ "$n" = config ] || echo "app/$n"; done
+            for f in bench/tam-flows/*.yaml; do echo "tam/$(basename "$f" .yaml)"; done
+          } > groups.txt
+          # The longest jobs first (each group's minutes in the last full run: minutes-ios.txt),
+          # and the app flows of 90 minutes or less two or three to a job of up to 180 (the job
+          # limit is 360). The groups `only` names run as named, longest first.
+          pack="90 180"
+          only="${{ inputs.only }}"
+          if [ -n "$only" ]; then echo "$only" | tr ';' '\n' > groups.txt; pack=""; fi
+          bash bench/ci/plan.sh bench/ci/minutes-ios.txt $pack < groups.txt > matrix.txt
+          echo "groups=$(jq -R . matrix.txt | jq -cs .)" >> "$GITHUB_OUTPUT"
+          tools="${{ inputs.tools }}"
+          tools="${tools:-$TOOLS}"
+          # No spaces: the jobs find a tool by its name between commas.
+          echo "tools=${tools// /}" >> "$GITHUB_OUTPUT"
+          cat matrix.txt
+
+  # The benchmark apps for the simulator, packed, from the cache: looked up on Linux, so a macOS
+  # runner (the account has 5) is taken only to build them.
+  apps-cache:
+    runs-on: ubuntu-latest
+    outputs:
+      hit: ${{ steps.cache.outputs.cache-hit }}
+    steps:
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ios-apps.tgz
+          key: ios-apps-tgz-${{ env.TAM_COMMIT }}-${{ env.SPEEDRUN_APP }}
+          enableCrossOsArchive: true
+      - if: steps.cache.outputs.cache-hit == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ios-apps
+          path: ios-apps.tgz
+          # Gzipped already.
+          compression-level: 0
+
+  # On a miss, the apps: speedrun's from its release, Tester Army's built.
+  apps:
+    needs: apps-cache
+    if: needs.apps-cache.outputs.hit != 'true'
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: tester-army/e2e
+          ref: ${{ env.TAM_COMMIT }}
+          path: e2e
+      # Its dependencies (pnpm's store, CocoaPods' downloads) from the last build's cache: only
+      # what is downloaded. The pinned commit, lockfile and Podfile.lock give the same app.
+      - id: pnpm
+        working-directory: e2e
+        run: |
+          corepack enable
+          echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ${{ steps.pnpm.outputs.store }}
+            ~/Library/Caches/CocoaPods
+          key: ios-app-deps-${{ env.TAM_COMMIT }}
+          restore-keys: ios-app-deps-
+      - name: Build the tester-army benchmark app for the simulator
+        working-directory: e2e
+        run: |
+          # Its Swift packages need Swift 6.2: the newest Xcode on the runner (26), not its default.
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          xcodebuild -version
+          corepack enable
+          pnpm install --frozen-lockfile
+          cd apps/mobile-benchmark
+          CI=1 npx expo prebuild --platform ios
+          cd ios
+          ws=$(ls -d *.xcworkspace | head -1)
+          scheme=$(basename "$ws" .xcworkspace)
+          xcodebuild -workspace "$ws" -scheme "$scheme" -configuration Release -sdk iphonesimulator \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+          mkdir -p "$GITHUB_WORKSPACE/apps"
+          cp -R "$(find build/Build/Products -name '*.app' -maxdepth 2 | head -1)" "$GITHUB_WORKSPACE/apps/mobile-benchmark.app"
+      - name: speedrun's benchmark app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download bench-app -R hubastard/speedrun -p "$SPEEDRUN_APP" -O "$RUNNER_TEMP/speedrun.zip"
+          mkdir -p apps/speedrun && unzip -q "$RUNNER_TEMP/speedrun.zip" -d apps/speedrun
+          mv "$(find apps/speedrun -name '*.app' -maxdepth 3 | head -1)" apps/speedrun-bench.app
+          rm -rf apps/speedrun
+      - name: Pack (an .app is a folder)
+        run: tar czf ios-apps.tgz apps
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ios-apps.tgz
+          key: ios-apps-tgz-${{ env.TAM_COMMIT }}-${{ env.SPEEDRUN_APP }}
+          enableCrossOsArchive: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ios-apps
+          path: ios-apps.tgz
+          # Gzipped already.
+          compression-level: 0
+
+  # miniestro and the harness, built once for every bench job (each built both for minutes).
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      # No ANDROID_HOME: the Android agent is not built into an iOS run's binary.
+      - run: |
+          ANDROID_HOME= ANDROID_SDK_ROOT= cargo build --release -p miniestro
+          ANDROID_HOME= ANDROID_SDK_ROOT= cargo build --profile harness -p miniestro-bench
+          mkdir -p bin && cp target/release/miniestro target/harness/miniestro-bench bin/
+      # A/B: the base ref's miniestro too, built in a worktree of its own.
+      - if: inputs.ab_base != ''
+        run: |
+          git fetch --no-tags origin "${{ inputs.ab_base }}"
+          git worktree add ../base FETCH_HEAD
+          (cd ../base && ANDROID_HOME= ANDROID_SDK_ROOT= cargo build --release -p miniestro)
+          cp ../base/target/release/miniestro bin/miniestro-base
+      # miniestro's iOS agent, built here for every bench job: each built it (a minute) until the
+      # first to finish saved it. Built by the Xcode the bench jobs select: its folder is named
+      # by the Xcode too. A failed build here leaves it to the jobs, as before.
+      - id: agent
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/Library/Caches/miniestro
+          key: ios-agent-${{ hashFiles('agent/ios/**') }}-xcode26
+      - if: steps.agent.outputs.cache-hit != 'true'
+        id: agent-build
+        continue-on-error: true
+        run: |
+          x="$XCODE"; [ -d "$x" ] || x=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s "$x"; echo "Xcode: $x ($(xcodebuild -version | head -1))"
+          bin/miniestro --platform ios doctor
+      - if: steps.agent.outputs.cache-hit != 'true' && steps.agent-build.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/Library/Caches/miniestro
+          key: ios-agent-${{ hashFiles('agent/ios/**') }}-xcode26
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: macos-binaries
+          path: bin
+
+  # The harness for the report job, built on Linux while the bench jobs run: the report job
+  # starts after the last of them, and only merges and renders.
+  harness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: |
+          ANDROID_HOME= cargo build --profile harness -p miniestro-bench
+          mkdir -p bin && cp target/harness/miniestro-bench bin/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: harness-linux
+          path: bin
+
+  bench:
+    needs: [plan, apps-cache, apps, build]
+    # The apps from the cache (no apps job) or built.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result == 'success' && (needs.apps-cache.outputs.hit == 'true' || needs.apps.result == 'success') }}
+    runs-on: macos-26
+    # GitHub's longest: a slow tool on a long scenario must not cut the others' runs off.
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      # Every macOS runner the account has (5): the tools on 43 groups take hours.
+      max-parallel: 5
+      matrix:
+        group: ${{ fromJson(needs.plan.outputs.groups) }}
+    env:
+      MINIESTRO_BENCH_APP_FLOWS: ${{ github.workspace }}/speedrun/bench/app/flows
+      MINIESTRO_BENCH_HOST: "GitHub macos-26 runner (Apple Silicon, 3 vCPU, 7 GB)"
+      BENCH_TOOLS: ${{ needs.plan.outputs.tools }}
+    steps:
+      # Booting takes a minute or more: started first, waited for once the rest is set up.
+      - name: Xcode, and a simulator booting
+        run: |
+          # Spotlight indexing on the Mac takes CPU from whichever tool runs while it does.
+          sudo mdutil -a -i off >/dev/null || true
+          x="$XCODE"; [ -d "$x" ] || x=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); sudo xcode-select -s "$x"; echo "Xcode: $x ($(xcodebuild -version | head -1))"
+          xcodebuild -version
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          runtime=$(xcrun simctl list runtimes -j | jq -r --arg v "$IOS_RUNTIME" '[.runtimes[] | select(.platform == "iOS" and .isAvailable)] as $r | ([$r[] | select(.version == $v)] | first) // ($r | last)')
+          rid=$(echo "$runtime" | jq -r .identifier)
+          dtype=$(echo "$runtime" | jq -r '[.supportedDeviceTypes[] | select(.name | test("^iPhone [0-9]+$"))] | last | .identifier')
+          udid=$(xcrun simctl create bench "$dtype" "$rid")
+          xcrun simctl boot "$udid"
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          echo "Booting $dtype on $rid: $udid"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: hubastard/speedrun
+          ref: v0.2.11
+          path: speedrun
+          sparse-checkout: bench/app/flows
+          sparse-checkout-cone-mode: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ios-apps
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: macos-binaries
+          path: target/release
+      - run: chmod +x target/release/miniestro*
+      - if: contains(format(',{0},', env.BENCH_TOOLS), ',maestro,')
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: 17
+      # Maestro and speedrun from their releases, once: GitHub's release downloads time out on
+      # and off.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            bench/tools/maestro-2.12.1
+            bench/tools/speedrun
+          key: macos-tools-maestro-2.12.1-speedrun-0.2.11
+      # miniestro's iOS agent, built once per agent source and Xcode (each job built it, a minute).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/Library/Caches/miniestro
+          key: ios-agent-${{ hashFiles('agent/ios/**') }}-xcode26
+      - name: The competitors
+        run: bash bench/ci/setup-macos.sh
+      - name: Install the apps, once the simulator is up and quiet
+        run: |
+          xcrun simctl bootstatus "$UDID" -b
+          tar xzf ios-apps.tgz
+          xcrun simctl install "$UDID" apps/speedrun-bench.app
+          xcrun simctl install "$UDID" apps/mobile-benchmark.app
+          # A simulator just booted indexes and installs for a while: the first tool's runs
+          # would pay for it. Up to a minute for the Mac to be mostly idle twice in a row.
+          # Every process together under one core (of 3), twice in a row; checked every 2 s.
+          quiet=0
+          for i in $(seq 1 30); do
+            busy=$(ps -A -o %cpu= | awk '{ s += $1 } END { printf "%d", s }')
+            if [ "$busy" -lt 100 ]; then quiet=$((quiet + 1)); else quiet=0; fi
+            [ "$quiet" -ge 2 ] && break
+            sleep 2
+          done
+          echo "Processes using ${busy}% CPU (of 300) after ${i} checks"
+      - name: Run
+        run: |
+          version_runs=0
+          case "${{ matrix.group }}" in *launch*) version_runs=10 ;; esac
+          if [ "${{ inputs.trace }}" = "true" ]; then export SPEEDRUN_DEBUG=1 MINIESTRO_IOS_TRACE=1; fi
+          if [ -n "${{ inputs.ab_base }}" ]; then
+            # A/B: this ref's miniestro and the base's, a run each in turn on this simulator (who
+            # goes first alternates by round), each run its own results file by side.
+            name=$(echo "${{ matrix.group }}" | tr '/,' '__' | cut -c1-60)
+            cp target/release/miniestro target/release/miniestro-pr
+            for i in $(seq 1 "${{ inputs.iterations }}"); do
+              if [ $((i % 2)) = 1 ]; then order="pr base"; else order="base pr"; fi
+              for side in $order; do
+                cp "target/release/miniestro-$side" target/release/miniestro
+                target/release/miniestro-bench run --platform ios --device "$UDID" --tools miniestro \
+                  --scenarios "${{ matrix.group }}" --iterations 1 --version-runs 0 \
+                  --out "results-$name-ab-$side-$i.json" --outputs "outputs/$side-$i" || true
+              done
+            done
+            exit 0
+          fi
+          target/release/miniestro-bench run --platform ios --device "$UDID" --tools "$BENCH_TOOLS" \
+            --scenarios "${{ matrix.group }}" --iterations "${{ inputs.iterations }}" \
+            --version-runs "$version_runs" --out results.json --outputs outputs
+      - name: Name the results
+        if: always()
+        run: |
+          name=$(echo "${{ matrix.group }}" | tr '/,' '__' | cut -c1-60)
+          echo "RESULT_NAME=$name" >> "$GITHUB_ENV"
+          [ -f results.json ] && mv results.json "results-$name.json" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: results-${{ env.RESULT_NAME }}
+          path: results-*.json
+          if-no-files-found: ignore
+      # Every run's whole output: why one failed, and where the time went.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: outputs-${{ env.RESULT_NAME }}
+          path: outputs
+          if-no-files-found: ignore
+      # miniestro's debug folders (~/.miniestro/tests: a failed flow's screenshot and screen, and
+      # what a flow saved), without videos, kept a week.
+      - name: miniestro's debug folders
+        if: always()
+        continue-on-error: true
+        run: if [ -d ~/.miniestro/tests ]; then rsync -a --exclude '*.mp4' ~/.miniestro/tests/ miniestro-debug/; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: debug-${{ env.RESULT_NAME }}
+          path: miniestro-debug
+          if-no-files-found: ignore
+          retention-days: 7
+
+  report:
+    needs: [bench, harness]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Merging JSON and writing a page: the harness built while the bench jobs ran.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: harness-linux
+          path: target/harness
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: results-*
+          path: results
+          merge-multiple: true
+      - name: Merge and report
+        run: |
+          chmod +x target/harness/miniestro-bench
+          target/harness/miniestro-bench merge ios.json results/*.json
+          target/harness/miniestro-bench report ios.json --no-readme --out report/ios.html
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ios-report
+          path: |
+            ios.json
+            report/ios.html

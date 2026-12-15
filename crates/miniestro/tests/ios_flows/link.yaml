@@ -1,0 +1,5 @@
+appId: dev.miniestro.fixture
+---
+- launchApp
+- openLink: miniestro-fixture://flow
+- assertVisible: Opened miniestro-fixture://flow

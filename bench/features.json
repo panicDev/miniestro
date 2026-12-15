@@ -1,0 +1,179 @@
+{
+  "tools": ["miniestro", "speedrun", "maestro"],
+  "sources": {
+    "miniestro": "this repository (crates/miniestro, agent/android, agent/ios); support claimed only where a test covers it",
+    "speedrun": "github.com/hubastard/speedrun at v0.2.8: host/*.odin, docs/maestro-compatibility.md, docs/cli.md",
+    "maestro": "github.com/mobile-dev-inc/maestro at cli-2.11.0: maestro-orchestra yaml/, Orchestra.kt, maestro-cli commands and reporters, CHANGELOG"
+  },
+  "categories": [
+    {
+      "name": "Flow commands",
+      "features": [
+        {"key": "launchApp", "label": "launchApp", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "launchApp.clearState", "label": "launchApp clearState", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "launchApp.stopApp", "label": "launchApp stopApp", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "launchApp.permissions", "label": "launchApp permissions (all granted by default)", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"maestro": "defaults to all: allow (Orchestra.kt)"}},
+        {"key": "launchApp.arguments", "label": "launchApp arguments", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"miniestro": "typed intent extras: booleans --ez, integers --ei, the rest --es", "maestro": "passed as intent extras on Android"}},
+        {"key": "tapOn", "label": "tapOn", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "tapOn.point", "label": "tapOn point (px, %, relative to element)", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "tapOn.repeat", "label": "tapOn repeat / delay", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "tapOn.retryTapIfNoChange", "label": "tapOn retryTapIfNoChange", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "tapOn.waitUntilVisible", "label": "tapOn waitUntilVisible", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "tapOn.waitToSettleTimeoutMs", "label": "tapOn waitToSettleTimeoutMs", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "doubleTapOn", "label": "doubleTapOn", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "longPressOn", "label": "longPressOn", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "inputText", "label": "inputText", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "inputText.unicode", "label": "inputText with non-ASCII text", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"miniestro": "set through the focused field's accessibility text", "maestro": "non-ASCII goes through Maestro's IME receiver (AndroidDriver.kt)"}},
+        {"key": "inputRandom", "label": "inputRandomEmail / Number / PersonName / Text", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "inputRandomPlace", "label": "inputRandomCityName / CountryName / ColorName", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "eraseText", "label": "eraseText", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "swipe", "label": "swipe (direction, start/end, from element)", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "scroll", "label": "scroll", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "scrollUntilVisible", "label": "scrollUntilVisible (direction, timeout, visibility %, centre)", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "assertVisible", "label": "assertVisible", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "assertNotVisible", "label": "assertNotVisible", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "assertTrue", "label": "assertTrue", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "assertScreenshot", "label": "assertScreenshot (visual regression)", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "extendedWaitUntil", "label": "extendedWaitUntil", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "waitForAnimationToEnd", "label": "waitForAnimationToEnd", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "back", "label": "back", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "pressKey", "label": "pressKey (Enter, Home, volume, D-pad, media...)", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"miniestro": "no TV input keys", "maestro": "includes D-pad, media and TV input keys (KeyCode.kt)"}},
+        {"key": "hideKeyboard", "label": "hideKeyboard", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "copyTextFrom", "label": "copyTextFrom", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "pasteText", "label": "pasteText", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "setClipboard", "label": "setClipboard", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "openLink", "label": "openLink", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"miniestro": "autoVerify is accepted but does not pick an app"}},
+        {"key": "clearState", "label": "clearState", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "clearKeychain", "label": "clearKeychain", "support": {"miniestro": "yes", "speedrun": "partial", "maestro": "partial"}, "notes": {"miniestro": "clears the simulator keychain on iOS; a no-op on Android (there is no keychain)", "speedrun": "iOS only; a no-op on Android", "maestro": "iOS only; does nothing on Android"}},
+        {"key": "stopApp", "label": "stopApp", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "killApp", "label": "killApp", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "runFlow", "label": "runFlow (file, inline commands, env, when)", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "runScript", "label": "runScript", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "evalScript", "label": "evalScript", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "repeat", "label": "repeat (times, while)", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "retry", "label": "retry", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "takeScreenshot", "label": "takeScreenshot (with cropOn)", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "recording", "label": "startRecording / stopRecording", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "setLocation", "label": "setLocation", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "travel", "label": "travel", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "setOrientation", "label": "setOrientation", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "setPermissions", "label": "setPermissions", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "addMedia", "label": "addMedia", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "airplaneMode", "label": "setAirplaneMode / toggleAirplaneMode", "support": {"miniestro": "yes", "speedrun": "partial", "maestro": "yes"}, "notes": {"speedrun": "Android only; does nothing on the iOS simulator"}},
+        {"key": "darkMode", "label": "setDarkMode / toggleDarkMode / assertDarkMode / assertLightMode", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "aiCommands", "label": "AI commands (assertWithAI, extractTextWithAI...)", "support": {"miniestro": "no", "speedrun": "no", "maestro": "yes"}, "notes": {"maestro": "assertWithAI, assertNoDefectsWithAI, extractTextWithAI; need a Maestro Cloud API key"}},
+        {"key": "legacyAction", "label": "legacy `- action: back` form", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "labelOptional", "label": "label and optional on every command", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "extraWait", "label": "extra: fixed wait / sleep command", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}, "notes": {"speedrun": "left out by design (docs/flows.md)", "maestro": "no sleep command; extendedWaitUntil with a timeout is the nearest"}},
+        {"key": "extraDragAndDrop", "label": "extra: dragAndDrop", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}},
+        {"key": "extraRunShell", "label": "extra: runShell on the host", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}},
+        {"key": "extraNotifications", "label": "extra: openNotifications / acceptAlert / dismissAlert", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}}
+      ]
+    },
+    {
+      "name": "Selectors",
+      "features": [
+        {"key": "sel.text", "label": "text (regex, ignoring case)", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "sel.textAlso", "label": "text also matches content description and hint", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"maestro": "text also matches hintText and accessibilityText (Filters.kt)"}},
+        {"key": "sel.id", "label": "id (full or after the slash)", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "sel.regexFull", "label": "full regex syntax (lookarounds etc.)", "support": {"miniestro": "yes", "speedrun": "partial", "maestro": "yes"}, "notes": {"speedrun": "Odin regex: Java-only syntax rejected", "maestro": "Kotlin/Java regex"}},
+        {"key": "sel.index", "label": "index", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "sel.state", "label": "enabled / checked / focused / selected", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "sel.relative", "label": "below / above / leftOf / rightOf", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "sel.childOf", "label": "childOf", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "sel.containsChild", "label": "containsChild", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "sel.containsDescendants", "label": "containsDescendants", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "sel.size", "label": "width / height / tolerance", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "sel.traits", "label": "traits", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "sel.offscreen", "label": "off-screen and hidden nodes excluded (Maestro's filterOutOfBounds)", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"maestro": "the original filterOutOfBounds behaviour"}},
+        {"key": "sel.css", "label": "css selectors (web, Android WebView)", "support": {"miniestro": "no", "speedrun": "no", "maestro": "partial"}, "notes": {"maestro": "web drivers only; not Android WebView (Filters.css, CdpWebDriver.kt)"}},
+        {"key": "sel.web", "label": "web selectors (role, placeholder, testId...)", "support": {"miniestro": "no", "speedrun": "no", "maestro": "no"}, "notes": {"miniestro": "no role / placeholder / testId keys; as in Maestro's web mode, id falls back to data-testid and text matches a field's placeholder", "maestro": "no role / placeholder / testId keys in YamlElementSelector"}},
+        {"key": "sel.flutter", "label": "Flutter semantics fallback", "support": {"miniestro": "no", "speedrun": "no", "maestro": "no"}, "notes": {"maestro": "no fallback; Flutter semantics only via the accessibility tree"}}
+      ]
+    },
+    {
+      "name": "Flow control & scripting",
+      "features": [
+        {"key": "fc.env", "label": "flow env and ${VAR} anywhere", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "fc.cliEnv", "label": "-e KEY=VALUE", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "fc.envFile", "label": "--env-file", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}, "notes": {"maestro": "no --env-file option on maestro test"}},
+        {"key": "fc.maestroVars", "label": "MAESTRO_FILENAME / DEVICE_UDID / SHARD_* and MAESTRO_* from the shell", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"maestro": "MAESTRO_FILENAME, DEVICE_UDID, SHARD_ID/INDEX, shell MAESTRO_* (Env.kt)"}},
+        {"key": "fc.js", "label": "JavaScript engine", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"miniestro": "QuickJS (rquickjs)", "speedrun": "QuickJS-ng", "maestro": "GraalJS; Rhino removed"}},
+        {"key": "fc.http", "label": "http in scripts", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "fc.output", "label": "output object, maestro.platform, maestro.copiedText", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "fc.faker", "label": "faker in scripts", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"miniestro": "Datafaker's common providers (name, internet, address, number, lorem, text, phoneNumber, color, company, bool) on its English word lists, trimmed", "speedrun": "Datafaker word lists", "maestro": "Datafaker bound as faker (GraalJsEngine.kt)"}},
+        {"key": "fc.when", "label": "when: visible / notVisible / true / platform", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "fc.else", "label": "runFlow else branch", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}, "notes": {"maestro": "runFlow has file, when, env, commands only (YamlRunFlow.kt)"}},
+        {"key": "fc.hooks", "label": "onFlowStart / onFlowComplete", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "fc.config", "label": "config.yaml flows globs", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "fc.tags", "label": "tags (--include-tags / --exclude-tags)", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "fc.order", "label": "executionOrder (flowsOrder, continueOnFailure)", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "fc.secrets", "label": "secret values masked in reports", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}, "notes": {"maestro": "no masking of secret values found"}},
+        {"key": "fc.require", "label": "require() of script modules", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}, "notes": {"maestro": "GraalJS context has no CommonJS or file IO enabled"}}
+      ]
+    },
+    {
+      "name": "Platforms",
+      "features": [
+        {"key": "pl.androidEmu", "label": "Android emulator", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "pl.androidDevice", "label": "Android device (USB / network adb)", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "pl.iosSim", "label": "iOS simulator", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"miniestro": "through an XCUITest agent it builds on first use (Xcode needed)"}},
+        {"key": "pl.iosDevice", "label": "iOS device", "support": {"miniestro": "no", "speedrun": "no", "maestro": "no"}, "notes": {"maestro": "2.11.0 fails early: physical iOS devices not yet supported (CHANGELOG)"}},
+        {"key": "pl.web", "label": "Web browser (Chrome)", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "yes"}, "notes": {"miniestro": "--platform web: Chrome over the DevTools Protocol, headless or --headed, desktop or emulating a phone (--emulate), or Chrome on an Android device over adb (tests/device_web.rs)", "maestro":"Chrome via Selenium / CDP web drivers"}},
+        {"key": "pl.cloud", "label": "Cloud device farms (Appium)", "support": {"miniestro": "no", "speedrun": "no", "maestro": "partial"}, "notes": {"maestro": "own Maestro Cloud (maestro cloud); no Appium farms"}},
+        {"key": "pl.hostWindows", "label": "Runs natively on Windows", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "yes"}, "notes": {"speedrun": "POSIX only (core:sys/posix)", "maestro": "JVM app runs on Windows for Android; iOS needs macOS"}},
+        {"key": "pl.hostLinux", "label": "Runs on Linux", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "pl.hostMac", "label": "Runs on macOS", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"miniestro": "built and tested on macOS in CI"}}
+      ]
+    },
+    {
+      "name": "CI & reporting",
+      "features": [
+        {"key": "ci.junit", "label": "JUnit report", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"maestro": "--format JUNIT"}},
+        {"key": "ci.html", "label": "HTML report", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"maestro": "--format HTML or HTML-DETAILED"}},
+        {"key": "ci.json", "label": "JSON report", "support": {"miniestro": "yes", "speedrun": "partial", "maestro": "partial"}, "notes": {"speedrun": "--timings writes per-command timings only", "maestro": "no JSON report format; commands.json and manifest.json in the test output dir"}},
+        {"key": "ci.allure", "label": "Allure results", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}},
+        {"key": "ci.shardSplit", "label": "split flows across devices", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"maestro": "--shard-split (and legacy --shards)"}},
+        {"key": "ci.shardAll", "label": "run all flows on each device", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"maestro": "--shard-all"}},
+        {"key": "ci.retries", "label": "re-run failed flows (--retries)", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}, "notes": {"maestro": "no flag to re-run failed flows locally"}},
+        {"key": "ci.continuous", "label": "continuous / watch mode", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"maestro": "-c / --continuous"}},
+        {"key": "ci.findTimeout", "label": "lookup timeout from the command line", "support": {"miniestro": "yes", "speedrun": "partial", "maestro": "no"}, "notes": {"speedrun": "environment variables only", "maestro": "lookup timeout fixed at 17 s (7 s optional) in Orchestra.kt"}},
+        {"key": "ci.failShot", "label": "screenshot and screen dump on failure", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"maestro": "failed steps get a screenshot plus view hierarchy (ArtifactsGenerator.kt)"}},
+        {"key": "ci.video", "label": "video of every run", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}, "notes": {"maestro": "full-run recording only in the cloud worker; use startRecording"}},
+        {"key": "ci.appInstall", "label": "install the app from the command line", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}, "notes": {"maestro": "maestro test does not install apps; maestro cloud takes an app file"}},
+        {"key": "ci.autoEmulator", "label": "start an emulator automatically", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "partial"}, "notes": {"maestro": "interactive prompt to start one, and maestro start-device"}},
+        {"key": "ci.anr", "label": "answers system 'isn't responding' dialogs", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "no"}, "notes": {"maestro": "ANRs read from logcat into artifacts, dialogs not answered"}},
+        {"key": "ci.reconnect", "label": "reconnects to a crashed device agent", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "no"}, "notes": {"maestro": "no reconnect logic found in AndroidDriver.kt"}},
+        {"key": "ci.animations", "label": "turns device animations off", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "no"}, "notes": {"maestro": "no code changes animation scales"}},
+        {"key": "ci.exitCodes", "label": "distinct exit codes (failure vs usage error)", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"maestro": "1 for failures, 2 for usage errors (picocli)"}},
+        {"key": "ci.lint", "label": "pre-flight validation (lint) without a device", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "yes"}, "notes": {"maestro": "maestro check-syntax, one file (or stdin) at a time"}}
+      ]
+    },
+    {
+      "name": "Developer & AI tooling",
+      "features": [
+        {"key": "dev.hierarchy", "label": "print the screen hierarchy", "support": {"miniestro": "yes", "speedrun": "partial", "maestro": "yes"}, "notes": {"speedrun": "inside a session: look --all", "maestro": "maestro hierarchy"}},
+        {"key": "dev.devices", "label": "list devices", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "yes"}, "notes": {"maestro": "maestro list-devices"}},
+        {"key": "dev.screenshot", "label": "screenshot command", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "partial"}, "notes": {"maestro": "no CLI command; MCP take_screenshot tool only"}},
+        {"key": "dev.doctor", "label": "toolchain doctor", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}},
+        {"key": "dev.trace", "label": "debug trace of device calls", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"maestro": "--verbose and maestro.log in the debug output"}},
+        {"key": "dev.sessions", "label": "interactive session (drive an app step by step)", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "partial"}, "notes": {"maestro": "Studio is a separate desktop app now; MCP runs commands one by one"}},
+        {"key": "dev.mcp", "label": "MCP server for AI agents", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"maestro": "maestro mcp (stdio)"}},
+        {"key": "dev.skill", "label": "installs an AI agent skill", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}},
+        {"key": "dev.latency", "label": "built-in latency benchmark", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "no"}}
+      ]
+    },
+    {
+      "name": "Install & distribution",
+      "features": [
+        {"key": "dist.singleFile", "label": "one file, device agent built in", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "no"}, "notes": {"maestro": "zip of a launcher script and lib/ jars"}},
+        {"key": "dist.noJvm", "label": "no JVM needed on the host", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "no"}, "notes": {"maestro": "needs Java 17+ (README)"}},
+        {"key": "dist.releases", "label": "prebuilt releases", "support": {"miniestro": "no", "speedrun": "yes", "maestro": "yes"}},
+        {"key": "dist.script", "label": "install script", "support": {"miniestro": "no", "speedrun": "yes", "maestro": "yes"}, "notes": {"maestro": "curl get.maestro.mobile.dev | bash"}},
+        {"key": "dist.pkg", "label": "package manager (npm / Homebrew)", "support": {"miniestro": "no", "speedrun": "yes", "maestro": "yes"}, "notes": {"maestro": "Homebrew tap mobile-dev-inc/tap (docs)"}},
+        {"key": "dist.update", "label": "self update", "support": {"miniestro": "no", "speedrun": "yes", "maestro": "no"}, "notes": {"maestro": "prints an upgrade notice; no update command (App.kt)"}},
+        {"key": "dist.buildSimple", "label": "builds with one standard toolchain command", "support": {"miniestro": "yes", "speedrun": "partial", "maestro": "yes"}, "notes": {"miniestro": "cargo build (JDK + Android SDK for the agent)", "speedrun": "build.sh: Odin, JDK 17, a C compiler, Xcode for iOS", "maestro": "./gradlew :maestro-cli:installDist (JDK 17)"}}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,157 @@
+name: web
+
+# The web device tests: a real headless Chrome (preinstalled on every GitHub runner) on Linux,
+# Windows and macOS. Minutes, not an emulator's hours. And again on Chrome's headless shell (the
+# old headless mode, a lighter binary of its own), which a headless launch drives when one of
+# Chrome's version is installed beside it: every test has to pass on it too.
+on:
+  push:
+    branches: [main, web]
+    paths: ['crates/miniestro/**', '.github/workflows/web.yml']
+  pull_request:
+    paths: ['crates/miniestro/**', '.github/workflows/web.yml']
+  workflow_dispatch:
+
+# A push's run finishes (Windows' cold build is the slowest job, and a cancelled run tells
+# nothing); a pull request's newer push replaces its older run.
+concurrency:
+  group: web-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The headless shell's leg: Chrome for Testing and its headless shell, both of this version.
+  CHROME_VERSION: "159.0.8154.59"
+
+jobs:
+  chrome:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        # The runner's Chrome; or Chrome for Testing with its headless shell beside it.
+        browser: [chrome, headless-shell]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      # A web recording is Chrome's screencast made a video by ffmpeg: apt's on Linux (the setup
+      # action's download failed there once), the action's on Windows, Homebrew's on macOS (the
+      # action has no Apple-silicon build).
+      - name: ffmpeg (Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 10
+        uses: ./.github/actions/ffmpeg-linux
+      - uses: FedericoCarboni/setup-ffmpeg@36c6454b5a2348e7794ba2d82a21506605921e3d # v3
+        if: runner.os == 'Windows'
+      - name: ffmpeg (macOS)
+        if: runner.os == 'macOS'
+        run: HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install --quiet ffmpeg
+      # Which Chrome the tests drive. On Windows `chrome.exe --version` opens the browser and
+      # never returns: the version is the file's.
+      - name: Chrome
+        if: matrix.browser == 'chrome'
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Linux) google-chrome --version ;;
+            Windows) powershell -NoProfile -Command "(Get-Item 'C:\Program Files\Google\Chrome\Application\chrome.exe').VersionInfo.ProductVersion" ;;
+            macOS) "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version ;;
+          esac
+      # Chrome for Testing and its headless shell, each in a folder of its platform and version,
+      # side by side (the layout miniestro finds the shell in): MINIESTRO_CHROME names Chrome, and miniestro
+      # finds the shell beside it, as it would on a machine set up this way.
+      - name: Chrome for Testing and its headless shell
+        if: matrix.browser == 'headless-shell'
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Linux) platform=linux64 ;;
+            macOS) platform=$([ "$(uname -m)" = arm64 ] && echo mac-arm64 || echo mac-x64) ;;
+            *) platform=win64 ;;
+          esac
+          unzip_to() {
+            if command -v unzip >/dev/null 2>&1; then unzip -q -o "$1" -d "$2"
+            else powershell -NoProfile -Command "Expand-Archive -LiteralPath '$1' -DestinationPath '$2' -Force"
+            fi
+          }
+          base="https://storage.googleapis.com/chrome-for-testing-public/$CHROME_VERSION/$platform"
+          for tool in chrome chrome-headless-shell; do
+            curl -fsSL "$base/$tool-$platform.zip" -o "$RUNNER_TEMP/$tool.zip"
+            mkdir -p "$RUNNER_TEMP/cft/$tool/$platform-$CHROME_VERSION"
+            unzip_to "$RUNNER_TEMP/$tool.zip" "$RUNNER_TEMP/cft/$tool/$platform-$CHROME_VERSION"
+          done
+          chrome=$(find "$RUNNER_TEMP/cft/chrome" -type f \( -name chrome -o -name chrome.exe -o -name 'Google Chrome for Testing' \) | head -n1)
+          shell=$(find "$RUNNER_TEMP/cft/chrome-headless-shell" -type f \( -name chrome-headless-shell -o -name chrome-headless-shell.exe \) | head -n1)
+          echo "Chrome: $chrome"
+          echo "Headless shell: $shell"
+          test -f "$chrome" && test -f "$shell"
+          echo "MINIESTRO_CHROME=$chrome" >> "$GITHUB_ENV"
+      # Ubuntu 24.04 lets only the browsers its AppArmor profiles name make the user namespaces
+      # Chrome's sandbox needs: Chrome for Testing (and its shell) abort at launch without this.
+      - name: Chrome's sandbox (Linux)
+        if: matrix.browser == 'headless-shell' && runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Web tests
+        env:
+          MINIESTRO_WEB: "1"
+          # The shell's leg: the test that it is the shell a launch drives fails if none is found.
+          MINIESTRO_WEB_SHELL: ${{ matrix.browser == 'headless-shell' && '1' || '' }}
+          # The Android agent is not built into these tests' binary.
+          ANDROID_HOME: ""
+          ANDROID_SDK_ROOT: ""
+        run: cargo test -p miniestro --test device_web -- --test-threads=1
+
+  # The same web tests on Firefox (the pinned release, over WebDriver BiDi), one at a time:
+  # Firefoxes started side by side were slow to open their sessions. Chrome's own tests (its
+  # switches, its processes) are skipped there; Firefox's own run as well.
+  firefox:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - id: firefox
+        uses: browser-actions/setup-firefox@0bc507ddf224827e3b1af68e014d5e42ab93e795 # v1
+        with:
+          firefox-version: "162.0"
+      - name: Firefox
+        shell: bash
+        run: echo "Firefox at ${{ steps.firefox.outputs.firefox-path }}"
+      - name: Web tests on Firefox
+        env:
+          MINIESTRO_WEB: "1"
+          MINIESTRO_WEB_BROWSER: firefox
+          MINIESTRO_FIREFOX: ${{ steps.firefox.outputs.firefox-path }}
+          ANDROID_HOME: ""
+          ANDROID_SDK_ROOT: ""
+        run: cargo test -p miniestro --test device_web --test device_firefox -- --test-threads=1
+
+  # The same web tests on Safari (the runner image's, through safaridriver over WebDriver
+  # classic): macOS only, one at a time (safaridriver drives one session at a time). Chrome's own
+  # tests are skipped there, and what Safari cannot do is checked to say so. safaridriver drives
+  # nothing until it is enabled, once, as root.
+  safari:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Safari
+        run: |
+          sudo safaridriver --enable
+          echo "Safari $(defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString) on macOS $(sw_vers -productVersion)"
+      - name: Web tests on Safari
+        env:
+          MINIESTRO_WEB: "1"
+          MINIESTRO_WEB_BROWSER: safari
+          ANDROID_HOME: ""
+          ANDROID_SDK_ROOT: ""
+        run: cargo test -p miniestro --test device_web --test device_safari -- --test-threads=1

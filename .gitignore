@@ -1,0 +1,11 @@
+/target
+/agent/android/build
+/bench/results/*.json
+!/bench/results/.gitkeep
+/report
+*.log
+/bench/tools/
+/bench/web/app/
+/bench/web/*/node_modules/
+# Coverage runs leave these where a test binary ran
+*.profraw

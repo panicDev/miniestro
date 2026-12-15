@@ -1,0 +1,488 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1D7C0124AACE9AEA6786A352 /* Bridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E9AD76B0F16C527E24822B6 /* Bridge.swift */; };
+		4A3049FD98ACE8825967F996 /* RunnerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8E9575B3C76B49E95058A90 /* RunnerApp.swift */; };
+		5A0A8CE8F4F006B39D46F796 /* PlaceScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB8825935752D938F110FCA3 /* PlaceScreen.swift */; };
+		7E70C5631F064AECAC050EB0 /* Responder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42B2927CC72997C284116762 /* Responder.swift */; };
+		8B66B912EFD882F0F4B0F5A8 /* SampleApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61B475098E74A7AB970AA600 /* SampleApp.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5DEE930E04E7EBBCA0C6B675 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 068658E6FC4FEBF911B66F55 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 98596718BF5DF8D5787D9D18;
+			remoteInfo = MiniestroHost;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		03505A3B70C1D7397E70DCD0 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		2E9AD76B0F16C527E24822B6 /* Bridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bridge.swift; sourceTree = "<group>"; };
+		42B2927CC72997C284116762 /* Responder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Responder.swift; sourceTree = "<group>"; };
+		5B7C923D2881BE8F78DF32EF /* MiniestroHost.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = MiniestroHost.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		61B475098E74A7AB970AA600 /* SampleApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleApp.swift; sourceTree = "<group>"; };
+		9BB3E0F6E2E50928DE7EB78B /* MiniestroAgent.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = MiniestroAgent.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B321FC238F2EC8C6CA6BA4BC /* MiniestroFixture.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = MiniestroFixture.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B8E9575B3C76B49E95058A90 /* RunnerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerApp.swift; sourceTree = "<group>"; };
+		DB8825935752D938F110FCA3 /* PlaceScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceScreen.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0BB35C134E3C611C1936FF63 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				9BB3E0F6E2E50928DE7EB78B /* MiniestroAgent.xctest */,
+				B321FC238F2EC8C6CA6BA4BC /* MiniestroFixture.app */,
+				5B7C923D2881BE8F78DF32EF /* MiniestroHost.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		9998573D6F348CFAD59FE4F4 /* Fixture */ = {
+			isa = PBXGroup;
+			children = (
+				61B475098E74A7AB970AA600 /* SampleApp.swift */,
+				03505A3B70C1D7397E70DCD0 /* Info.plist */,
+				DB8825935752D938F110FCA3 /* PlaceScreen.swift */,
+			);
+			path = Fixture;
+			sourceTree = "<group>";
+		};
+		9D2866D190C409B26EA64E03 = {
+			isa = PBXGroup;
+			children = (
+				A564F156845F9C125F05D4DE /* Agent */,
+				9998573D6F348CFAD59FE4F4 /* Fixture */,
+				FFE655E0678EA89C9703D67F /* Host */,
+				0BB35C134E3C611C1936FF63 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A564F156845F9C125F05D4DE /* Agent */ = {
+			isa = PBXGroup;
+			children = (
+				2E9AD76B0F16C527E24822B6 /* Bridge.swift */,
+				42B2927CC72997C284116762 /* Responder.swift */,
+			);
+			path = Agent;
+			sourceTree = "<group>";
+		};
+		FFE655E0678EA89C9703D67F /* Host */ = {
+			isa = PBXGroup;
+			children = (
+				B8E9575B3C76B49E95058A90 /* RunnerApp.swift */,
+			);
+			path = Host;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5B59D73B8446019BE35A0E70 /* MiniestroAgent */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = ADD95094150840AED7F06568 /* Build configuration list for PBXNativeTarget "MiniestroAgent" */;
+			buildPhases = (
+				3D19F0F05419810B962F082A /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5DF47A6ADD5E8F795702936C /* PBXTargetDependency */,
+			);
+			name = MiniestroAgent;
+			packageProductDependencies = (
+			);
+			productName = MiniestroAgent;
+			productReference = 9BB3E0F6E2E50928DE7EB78B /* MiniestroAgent.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		98596718BF5DF8D5787D9D18 /* MiniestroHost */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9362AE40AFF014B3DF3ED37D /* Build configuration list for PBXNativeTarget "MiniestroHost" */;
+			buildPhases = (
+				55FC5B04AD547EF174C16C1D /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MiniestroHost;
+			packageProductDependencies = (
+			);
+			productName = MiniestroHost;
+			productReference = 5B7C923D2881BE8F78DF32EF /* MiniestroHost.app */;
+			productType = "com.apple.product-type.application";
+		};
+		BBBA85DA1D88111CB712542B /* MiniestroFixture */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 51F839B5286A80CF35B3B0F0 /* Build configuration list for PBXNativeTarget "MiniestroFixture" */;
+			buildPhases = (
+				5564FE4272B25F38C34AE689 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MiniestroFixture;
+			packageProductDependencies = (
+			);
+			productName = MiniestroFixture;
+			productReference = B321FC238F2EC8C6CA6BA4BC /* MiniestroFixture.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		068658E6FC4FEBF911B66F55 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					5B59D73B8446019BE35A0E70 = {
+						ProvisioningStyle = Manual;
+						TestTargetID = 98596718BF5DF8D5787D9D18;
+					};
+					98596718BF5DF8D5787D9D18 = {
+						ProvisioningStyle = Manual;
+					};
+					BBBA85DA1D88111CB712542B = {
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = 02B4732E7954AC2AEDC3D29B /* Build configuration list for PBXProject "MiniestroAgent" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 9D2866D190C409B26EA64E03;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 0BB35C134E3C611C1936FF63 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				98596718BF5DF8D5787D9D18 /* MiniestroHost */,
+				5B59D73B8446019BE35A0E70 /* MiniestroAgent */,
+				BBBA85DA1D88111CB712542B /* MiniestroFixture */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		3D19F0F05419810B962F082A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1D7C0124AACE9AEA6786A352 /* Bridge.swift in Sources */,
+				7E70C5631F064AECAC050EB0 /* Responder.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5564FE4272B25F38C34AE689 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8B66B912EFD882F0F4B0F5A8 /* SampleApp.swift in Sources */,
+				5A0A8CE8F4F006B39D46F796 /* PlaceScreen.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		55FC5B04AD547EF174C16C1D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4A3049FD98ACE8825967F996 /* RunnerApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5DF47A6ADD5E8F795702936C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 98596718BF5DF8D5787D9D18 /* MiniestroHost */;
+			targetProxy = 5DEE930E04E7EBBCA0C6B675 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		34316C1FD7011C1F85C978B0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.miniestro.host;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		3671059C63FD23291DB26967 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Fixture/Info.plist;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "The device tests ask for it.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.miniestro.fixture;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		41CD5E2B7E21383FA5463BEE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				OTHER_SWIFT_FLAGS = "-enforce-exclusivity=unchecked";
+				PRODUCT_BUNDLE_IDENTIFIER = dev.miniestro.agent;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = MiniestroHost;
+			};
+			name = Release;
+		};
+		5DEAD953EB2C699E819BAA7D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.miniestro.host;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		5E518305FC490BA81EAAFCEE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Fixture/Info.plist;
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "The device tests ask for it.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.miniestro.fixture;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		9FB2A38659DEE7DA79254B35 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.miniestro.agent;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = MiniestroHost;
+			};
+			name = Debug;
+		};
+		DE5BD5E5D88A162667B671F7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		FB0CDAF12D09C656AFB9BF29 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Manual;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		02B4732E7954AC2AEDC3D29B /* Build configuration list for PBXProject "MiniestroAgent" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FB0CDAF12D09C656AFB9BF29 /* Debug */,
+				DE5BD5E5D88A162667B671F7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		51F839B5286A80CF35B3B0F0 /* Build configuration list for PBXNativeTarget "MiniestroFixture" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5E518305FC490BA81EAAFCEE /* Debug */,
+				3671059C63FD23291DB26967 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9362AE40AFF014B3DF3ED37D /* Build configuration list for PBXNativeTarget "MiniestroHost" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				34316C1FD7011C1F85C978B0 /* Debug */,
+				5DEAD953EB2C699E819BAA7D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		ADD95094150840AED7F06568 /* Build configuration list for PBXNativeTarget "MiniestroAgent" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9FB2A38659DEE7DA79254B35 /* Debug */,
+				41CD5E2B7E21383FA5463BEE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 068658E6FC4FEBF911B66F55 /* Project object */;
+}

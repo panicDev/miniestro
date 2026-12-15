@@ -1,0 +1,8 @@
+appId: com.apple.Preferences
+---
+# Settings reopens where it was left, list scrolled and all: cleared, it opens at the top.
+- launchApp:
+    clearState: true
+- assertVisible: General
+- tapOn: General
+- assertVisible: About

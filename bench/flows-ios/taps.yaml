@@ -1,0 +1,12 @@
+# Repeated taps: in and out of one screen five times (back by the swipe in from the left edge).
+appId: com.apple.Preferences
+---
+- launchApp
+- repeat:
+    times: 5
+    commands:
+      - tapOn: General
+      - assertVisible: About
+      - swipe:
+          start: 1%, 50%
+          end: 80%, 50%
