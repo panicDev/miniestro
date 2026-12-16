@@ -4862,6 +4862,9 @@ fn a_waits_look_ends_with_a_dialog_the_page_opens_or_a_page_it_goes_to() {
         d.evaluate("document.body.insertAdjacentHTML('beforeend', '<button id=\"save\" style=\"position:absolute;top:300px;left:20px\">Save</button>'); document.getElementById('save').onclick = () => alert('Saved!')").unwrap();
         let (x, y) = centre_of_text(&mut d, "Save");
         d.tap(x, y).unwrap();
+        // The alert shows a moment after Safari's tap returns, and a script sent in that gap is
+        // held (no answer for 120 s) with the dialog open: no script until it has shown.
+        std::thread::sleep(ms(500));
     } else {
         d.evaluate("void setTimeout(() => alert('Saved!'), 40)")
             .unwrap();
