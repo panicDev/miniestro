@@ -9,3 +9,5 @@
 /bench/web/*/node_modules/
 # Coverage runs leave these where a test binary ran
 *.profraw
+MODERNIZATION_PLAN.md
+MODERNIZATION_REPORT.md
