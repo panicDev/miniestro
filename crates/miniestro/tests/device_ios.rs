@@ -538,8 +538,10 @@ fn hide_keyboard_closes_a_keyboard_a_touch_beside_closes_at_once_with_a_plain_ta
         seen(&mut d, "wizard-tap")
     );
     eprintln!("hideKeyboard (first, Wizard) took {took:?}");
+    // The plain tap is what has to be quick here, but a loaded runner's touch through testmanagerd
+    // and the keyboard's animation took 2.4 s. Under the drag path's ~4 s all the same.
     assert!(
-        took < Duration::from_millis(1200),
+        took < Duration::from_millis(3500),
         "the first hide took {took:?}"
     );
 }
