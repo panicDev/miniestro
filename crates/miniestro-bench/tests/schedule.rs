@@ -1,7 +1,7 @@
 //! Pieces of the benchmark run that need no device.
 
-use miniestro_bench::timing::Timing;
 use miniestro_bench::schedule::{install_bytes, passed, rss_of, Results};
+use miniestro_bench::timing::Timing;
 
 #[test]
 fn agent_memory_sums_the_named_processes() {
@@ -57,8 +57,8 @@ fn a_run_the_harness_could_not_start_is_a_failed_run_not_an_abort() {
 
 #[test]
 fn merging_replaces_only_the_runs_of_the_tools_and_scenarios_rerun() {
-    use miniestro_bench::scores::RunRecord;
     use miniestro_bench::schedule::merge_runs;
+    use miniestro_bench::scores::RunRecord;
     let r = |tool: &str, scenario: &str, wall: f64| RunRecord {
         tool: tool.into(),
         scenario: scenario.into(),
@@ -90,8 +90,8 @@ fn merging_replaces_only_the_runs_of_the_tools_and_scenarios_rerun() {
 
 #[test]
 fn merging_keeps_a_competitors_earlier_batches_of_the_same_version() {
-    use miniestro_bench::scores::RunRecord;
     use miniestro_bench::schedule::merge_runs;
+    use miniestro_bench::scores::RunRecord;
     let r = |tool: &str, batch: &str, version: &str| RunRecord {
         tool: tool.into(),
         scenario: "navigate".into(),
@@ -176,8 +176,8 @@ fn miniestro_builds_with_different_agents_are_refused() {
 fn only_ios_refuses_miniestro_builds_with_different_agents() {
     // On Android each run whose agent is not the one last on the device is primed by an
     // unrecorded run of its own first (`run_plan`): an A/B of an agent change can run there.
-    use miniestro_bench::schedule::agent_mismatch_refused;
     use miniestro_bench::rivals::Platform;
+    use miniestro_bench::schedule::agent_mismatch_refused;
     assert!(agent_mismatch_refused(Platform::Ios));
     assert!(!agent_mismatch_refused(Platform::Android));
     assert!(!agent_mismatch_refused(Platform::Web));
@@ -505,8 +505,8 @@ fn the_real_java_is_found_from_its_settings_not_the_path_redirector() {
 
 #[test]
 fn results_from_separate_jobs_combine_into_one() {
-    use miniestro_bench::scores::{RunRecord, StaticFigures};
     use miniestro_bench::schedule::{combine_results, Results};
+    use miniestro_bench::scores::{RunRecord, StaticFigures};
     use std::collections::BTreeMap;
     let run = |tool: &str, scenario: &str| RunRecord {
         tool: tool.into(),
@@ -660,8 +660,8 @@ fn each_runs_whole_output_is_kept_when_asked() {
 fn on_ios_each_tool_runs_as_a_block_after_the_other_agents_are_stopped() {
     // An iOS test runner stays up between runs, and an idle one slows the next tool's runs: on
     // iOS each tool's warm-up and runs go together, with every runner stopped before them.
-    use miniestro_bench::schedule::{schedule, Step};
     use miniestro_bench::rivals::Platform;
+    use miniestro_bench::schedule::{schedule, Step};
     let steps = schedule(Platform::Ios, &["a", "b"], 2);
     assert_eq!(
         steps,
@@ -682,8 +682,8 @@ fn on_ios_each_tool_runs_as_a_block_after_the_other_agents_are_stopped() {
 fn on_android_the_tools_take_turns_each_iteration() {
     // The Android reset stops every agent before every run already: the tools interleave, so a
     // device that slows over the hours affects them alike.
-    use miniestro_bench::schedule::{schedule, Step};
     use miniestro_bench::rivals::Platform;
+    use miniestro_bench::schedule::{schedule, Step};
     let steps = schedule(Platform::Android, &["a", "b"], 2);
     assert_eq!(
         steps,
@@ -817,8 +817,8 @@ fn the_ios_reset_clears_the_apps_at_once_from_remembered_containers() {
 fn the_agent_memory_sampler_runs_only_where_it_can_read_anything() {
     // It reads `adb shell ps`: on iOS it would spawn adb twice a second during every measured
     // run and find nothing.
-    use miniestro_bench::schedule::samples_agent_memory;
     use miniestro_bench::rivals::Platform;
+    use miniestro_bench::schedule::samples_agent_memory;
     let mut t = tool(None, &[]);
     assert!(!samples_agent_memory(Platform::Ios, &t));
     assert!(
@@ -1043,8 +1043,8 @@ fn the_chrome_reset_is_one_adb_shell_on_the_device_waited_for() {
 fn a_chrome_reset_that_cannot_reach_the_device_still_lets_every_run_go_ahead() {
     // The reset is best-effort, as the Android one is: a device adb cannot reach (or no adb at
     // all) fails the tool's run, not the benchmark.
-    use miniestro_bench::schedule::run_plan;
     use miniestro_bench::rivals::Platform;
+    use miniestro_bench::schedule::run_plan;
     let mut t = tool(Some("."), &[]);
     t.name = "echoer".into();
     t.test_argv = if cfg!(windows) {
@@ -1069,8 +1069,8 @@ fn a_chrome_reset_that_cannot_reach_the_device_still_lets_every_run_go_ahead() {
 #[test]
 fn on_the_web_the_tools_take_turns_each_iteration_as_on_android() {
     // Each run launches a Chrome of its own: nothing kept between runs to slow another tool.
-    use miniestro_bench::schedule::{schedule, Step};
     use miniestro_bench::rivals::Platform;
+    use miniestro_bench::schedule::{schedule, Step};
     let steps = schedule(Platform::Web, &["a", "b"], 2);
     assert_eq!(
         steps,
@@ -1090,8 +1090,8 @@ fn the_plan_runs_both_builds_in_turn_when_an_ab_base_is_given() {
     // An A/B job (web-bench's ab_base): the PR's miniestro and the base's take turns run by run
     // on the one runner, and which goes first alternates by round, so neither always runs
     // second (on a runner warmed, or slowed, by the other).
-    use miniestro_bench::schedule::{schedule, Step, AB_BASE};
     use miniestro_bench::rivals::Platform;
+    use miniestro_bench::schedule::{schedule, Step, AB_BASE};
     let steps = schedule(Platform::Web, &["miniestro", AB_BASE], 3);
     assert_eq!(
         steps,
@@ -1126,8 +1126,8 @@ fn an_ab_run_a_round_at_a_time_alternates_who_goes_first_by_its_round() {
     // run-web-android.sh runs a round per harness run (the emulator crashes now and then, and a
     // lost round is run again): each is iteration 0 of its own, so the round it is says who goes
     // first, or miniestro would always run first.
-    use miniestro_bench::schedule::{schedule, schedule_from, Step, AB_BASE};
     use miniestro_bench::rivals::Platform;
+    use miniestro_bench::schedule::{schedule, schedule_from, Step, AB_BASE};
     let ab = ["miniestro", AB_BASE];
     assert_eq!(
         schedule_from(Platform::Web, &ab, 1, 0),
@@ -1171,8 +1171,8 @@ fn an_ab_run_a_round_at_a_time_alternates_who_goes_first_by_its_round() {
 
 #[test]
 fn the_plan_runs_its_first_iteration_as_the_round_it_is_given() {
-    use miniestro_bench::schedule::{run_plan, AB_BASE};
     use miniestro_bench::rivals::Platform;
+    use miniestro_bench::schedule::{run_plan, AB_BASE};
     let echoer = |name: &str| {
         let mut t = tool(Some("."), &[]);
         t.name = name.into();
@@ -1291,8 +1291,9 @@ fn a_sample_keeps_the_peak_and_breaks_the_memory_down_at_new_peaks_when_asked() 
             .lock()
             .unwrap()
             .iter()
-            .filter(|c| c.as_str()
-                == miniestro_bench::schedule::breakdown_command("miniestro-agent"))
+            .filter(
+                |c| c.as_str() == miniestro_bench::schedule::breakdown_command("miniestro-agent")
+            )
             .count(),
         2
     );
@@ -1467,8 +1468,8 @@ fn pool_input(batch: &str, miniestro_ms: f64, rival_ms: f64, rival_version: &str
 
 #[test]
 fn pooled_runs_are_scored_as_one_batch_for_every_tool() {
-    use miniestro_bench::scores::compute_scores;
     use miniestro_bench::schedule::pool_results;
+    use miniestro_bench::scores::compute_scores;
     let pooled = pool_results(vec![
         pool_input("100", 1000.0, 2000.0, "maestro 2.12.1"),
         pool_input("200", 3000.0, 4000.0, "maestro 2.12.1"),

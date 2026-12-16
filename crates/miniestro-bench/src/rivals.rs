@@ -1,7 +1,7 @@
 //! The tools the benchmark runs, and how each runs on this kind of host.
 
-use crate::timing::Process;
 use crate::schedule::{newest_build, Tool, DEVICE};
+use crate::timing::Process;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 

@@ -29,7 +29,7 @@ env:
   TOOLS: miniestro,speedrun,maestro
   # The same toolchain, Xcode and simulator runtime for every job and every batch: a runner
   # image update otherwise changes them between batches that are compared.
-  RUST_TOOLCHAIN: "1.99.1"
+  RUST_TOOLCHAIN: "1.100.1"
   XCODE: newest-26
   IOS_RUNTIME: "26.2"
 

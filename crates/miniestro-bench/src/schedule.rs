@@ -4,8 +4,8 @@
 //! Tools take turns within each iteration (a, b, c, a, b, c...) so a slow drift of the
 //! emulator over time spreads across all of them instead of landing on one.
 
-use crate::timing::{run, Timing, Process};
 use crate::scores::{keeps_best, RunRecord, StaticFigures};
+use crate::timing::{run, Process, Timing};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

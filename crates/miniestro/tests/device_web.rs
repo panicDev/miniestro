@@ -3633,7 +3633,11 @@ fn a_scroll_drag_scrolls_the_box_under_it_as_far_as_the_drag_on_a_desktop_and_a_
         let Some(mut d) = device_as(phone.then_some("pixel-7")) else {
             return;
         };
-        launch(&mut d, &format!("{}/long_rows.html", serve_fixtures()), false);
+        launch(
+            &mut d,
+            &format!("{}/long_rows.html", serve_fixtures()),
+            false,
+        );
         d.evaluate("window.kinds = []; for (const k of ['wheel', 'touchstart']) addEventListener(k, () => kinds.push(k), {capture: true, passive: true})").unwrap();
         let (x, y) = centre(&mut d, "inner");
         d.swipe((x, y + 60), (x, y - 60), 50, SwipeEnd::Cancel)
@@ -4158,7 +4162,11 @@ fn frames() -> Option<WebDevice> {
     let url = serve_fixtures();
     let other = serve_fixtures();
     let port = other.rsplit(':').next().unwrap().to_string();
-    launch(&mut d, &format!("{url}/iframe_page.html?other={port}"), false);
+    launch(
+        &mut d,
+        &format!("{url}/iframe_page.html?other={port}"),
+        false,
+    );
     d.settle(
         std::time::Duration::from_millis(300),
         std::time::Duration::from_secs(10),

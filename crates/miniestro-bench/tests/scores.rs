@@ -329,8 +329,7 @@ fn variation_in_ms_is_each_tools_mean_sd_over_the_same_scenarios_as_its_cv() {
         rec("b", "web/unsteady", 1000.0, false),
         rec("b", "web/unsteady", 1000.0, false),
     ]);
-    let sd =
-        miniestro_bench::scores::variation_sd_ms(&runs, &statics(), &["a".into(), "b".into()]);
+    let sd = miniestro_bench::scores::variation_sd_ms(&runs, &statics(), &["a".into(), "b".into()]);
     assert_eq!(sd["a"], 0.0);
     assert!(
         (sd["b"] - 100.0).abs() < 1e-9,
@@ -342,12 +341,10 @@ fn variation_in_ms_is_each_tools_mean_sd_over_the_same_scenarios_as_its_cv() {
 fn without_a_variation_row_there_is_no_variation_in_ms() {
     let mut runs = three("a", "one", [1000.0, 1100.0, 1200.0]);
     runs.extend(three("b", "two", [1000.0, 1100.0, 1200.0]));
-    assert!(miniestro_bench::scores::variation_sd_ms(
-        &runs,
-        &statics(),
-        &["a".into(), "b".into()]
-    )
-    .is_empty());
+    assert!(
+        miniestro_bench::scores::variation_sd_ms(&runs, &statics(), &["a".into(), "b".into()])
+            .is_empty()
+    );
 }
 
 #[test]

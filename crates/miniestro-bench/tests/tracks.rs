@@ -1,10 +1,10 @@
 //! One report from several fields (a platform on a host): each performance metric is a medal
 //! event of its own in each field.
 
-use miniestro_bench::tracks::{field_scores, Field};
 use miniestro_bench::podium::{podium_table, Medal};
-use miniestro_bench::scores::RunRecord;
 use miniestro_bench::schedule::Results;
+use miniestro_bench::scores::RunRecord;
+use miniestro_bench::tracks::{field_scores, Field};
 use std::collections::BTreeMap;
 
 fn results(times: &[(&str, f64)]) -> Results {
@@ -76,8 +76,8 @@ fn each_field_scores_every_metric_as_an_event_of_its_own() {
     let _ = Medal::Gold;
 }
 
-use miniestro_bench::tracks::relative_times;
 use miniestro_bench::podium::{Direction, MetricResult};
+use miniestro_bench::tracks::relative_times;
 
 fn timed(key: &str, values: &[(&str, Option<f64>)]) -> MetricResult {
     MetricResult {
@@ -309,8 +309,8 @@ fn a_web_flow_is_a_scenario_in_both_charts() {
 
 #[test]
 fn a_web_field_is_named_by_its_browser_screen_and_runner() {
-    use miniestro_bench::tracks::{web_field_name, web_readme_section};
     use miniestro_bench::rivals::Browser;
+    use miniestro_bench::tracks::{web_field_name, web_readme_section};
     // Chrome's as the README already names them.
     assert_eq!(
         web_field_name(Browser::Chrome, "desktop", "linux"),

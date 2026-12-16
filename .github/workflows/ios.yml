@@ -49,7 +49,7 @@ on:
 env:
   SPEEDRUN_APP: speedrun-bench-c2bd948be9b6-ios-simulator.zip
   # The same toolchain, Xcode and simulator runtime on every run (and as the benchmark's).
-  RUST_TOOLCHAIN: "1.99.1"
+  RUST_TOOLCHAIN: "1.100.1"
   XCODE: newest-26
   IOS_RUNTIME: "26.2"
 
@@ -94,9 +94,11 @@ jobs:
         run: |
           cp -R MiniestroAgent.xcodeproj "$RUNNER_TEMP/committed.xcodeproj"
           xcodegen generate
-          # Not xcodegen's own version stamps: runners carry different xcodegen versions, and each
-          # writes its own (LastUpgradeCheck 1430 or 1600, a scheme's buildArchitectures).
-          if ! diff -r -I 'LastUpgrade' -I 'buildArchitectures = "Automatic"' "$RUNNER_TEMP/committed.xcodeproj" MiniestroAgent.xcodeproj; then
+          # UUIDs and entry order carry no meaning in a project file, and neither xcodegen version
+          # writes them the same way (nor its own stamps: LastUpgradeCheck 1430 or 1600, a
+          # scheme's buildArchitectures): compare everything else.
+          norm() { ( cd "$1" && find . -type f | sort | while read -r f; do echo "== $f"; sed -E 's/[0-9A-F]{24}/UUID/g' "$f" | grep -vE 'LastUpgrade|buildArchitectures = "Automatic"' | sort; done ); }
+          if ! diff <(norm "$RUNNER_TEMP/committed.xcodeproj") <(norm MiniestroAgent.xcodeproj); then
             echo "PROJECT_STALE=1" >> "$GITHUB_ENV"
           fi
 

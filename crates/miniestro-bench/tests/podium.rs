@@ -1,7 +1,7 @@
 //! Statistics and medal ranking.
 
-use miniestro_bench::podium::{podium_table, rank, Direction, Medal, MetricResult};
 use miniestro_bench::aggregate::{cv, median};
+use miniestro_bench::podium::{podium_table, rank, Direction, Medal, MetricResult};
 
 #[test]
 fn median_of_odd_and_even_samples() {

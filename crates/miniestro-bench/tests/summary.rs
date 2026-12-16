@@ -1,8 +1,8 @@
 //! The HTML benchmark report.
 
 use miniestro_bench::matrix::FeatureMatrix;
-use miniestro_bench::scores::{RunRecord, StaticFigures, DEVICE_SCENARIOS};
 use miniestro_bench::schedule::Results;
+use miniestro_bench::scores::{RunRecord, StaticFigures, DEVICE_SCENARIOS};
 use miniestro_bench::summary::render;
 use std::collections::BTreeMap;
 
@@ -447,8 +447,8 @@ fn a_tool_outside_the_feature_matrix_is_said_to_take_no_part_in_it() {
 
 #[test]
 fn the_readme_from_several_fields_has_overall_medals_and_a_section_with_a_chart_per_field() {
-    use miniestro_bench::tracks::Field;
     use miniestro_bench::summary::readme_fields_summary;
+    use miniestro_bench::tracks::Field;
     let fields = vec![
         Field {
             name: "Android (Linux runner)".into(),
@@ -490,8 +490,8 @@ fn the_readme_from_several_fields_has_overall_medals_and_a_section_with_a_chart_
 
 #[test]
 fn a_field_says_which_tools_it_could_not_measure_and_why() {
-    use miniestro_bench::tracks::Field;
     use miniestro_bench::summary::readme_fields_summary;
+    use miniestro_bench::tracks::Field;
     let mut windows = results();
     windows.meta.insert(
         "Not measured".into(),
@@ -560,8 +560,8 @@ fn the_variation_table_shows_each_scenarios_sd_in_ms() {
 
 #[test]
 fn the_windows_field_says_its_miniestro_is_the_native_build() {
-    use miniestro_bench::tracks::Field;
     use miniestro_bench::summary::readme_fields_summary;
+    use miniestro_bench::tracks::Field;
     let mut windows = results();
     for run in results().runs.into_iter().filter(|r| r.tool == "miniestro") {
         windows.runs.push(RunRecord {
@@ -665,8 +665,8 @@ fn a_new_readme_section_goes_in_after_the_last_one() {
 
 #[test]
 fn a_field_with_no_feature_matrix_has_performance_medals_only() {
-    use miniestro_bench::tracks::Field;
     use miniestro_bench::summary::readme_fields_summary;
+    use miniestro_bench::tracks::Field;
     let fields = vec![Field {
         name: "Chrome (Linux runner)".into(),
         results: results(),

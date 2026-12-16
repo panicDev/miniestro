@@ -3,9 +3,9 @@
 //! memory over its passing runs, and in how many rounds both passed the PR build did better.
 //! `miniestro-bench ab <results.json>... [--pr <tool>] [--base <tool>]`.
 
-use crate::scores::RunRecord;
-use crate::schedule::{Results, AB_BASE};
 use crate::aggregate::median;
+use crate::schedule::{Results, AB_BASE};
+use crate::scores::RunRecord;
 use anyhow::{bail, Context, Result};
 use std::collections::{BTreeMap, BTreeSet};
 

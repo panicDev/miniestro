@@ -3,8 +3,8 @@
 //! the PR build against the base, and in how many rounds the PR build did better.
 
 use miniestro_bench::duel::{command, compare};
-use miniestro_bench::scores::RunRecord;
 use miniestro_bench::schedule::Results;
+use miniestro_bench::scores::RunRecord;
 use std::collections::BTreeMap;
 
 fn run(

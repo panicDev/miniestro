@@ -8,12 +8,12 @@
 //! there natively, and keeps the Linux build's runs as the unscored miniestro-wsl.
 
 use anyhow::{bail, Context, Result};
-use miniestro_bench::scores::DEVICE_SCENARIOS;
+use miniestro_bench::rivals::{app_flows, env_or, field_tools, BenchHost, Platform};
 use miniestro_bench::schedule::{
     agent_mismatch, agent_mismatch_refused, app_scenarios, run_plan, statics_of, Results, RunPlan,
     Tool,
 };
-use miniestro_bench::rivals::{app_flows, env_or, field_tools, BenchHost, Platform};
+use miniestro_bench::scores::DEVICE_SCENARIOS;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 

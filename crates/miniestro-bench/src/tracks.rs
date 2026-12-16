@@ -4,9 +4,9 @@
 //! platform and not another shows both.
 
 use crate::podium::MetricResult;
-use crate::scores::compute_scores;
-use crate::schedule::Results;
 use crate::rivals::Browser;
+use crate::schedule::Results;
+use crate::scores::compute_scores;
 
 pub struct Field {
     pub name: String,

@@ -3,10 +3,10 @@
 
 use crate::matrix::{category_scores, feature_scores, FeatureMatrix, FeatureSupport};
 use crate::podium::{podium_table, rank, Direction, Medal, MetricResult, TableRow};
+use crate::schedule::Results;
 use crate::scores::{
     compute_scores, scenario_label, variation_sd_ms, APP_GROUP, DEVICE_SCENARIOS, TAM_GROUP,
 };
-use crate::schedule::Results;
 use std::collections::BTreeMap;
 use std::fmt::Write;
 

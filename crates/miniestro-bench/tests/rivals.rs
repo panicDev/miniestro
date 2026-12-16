@@ -1,7 +1,7 @@
 //! Which tools the benchmark runs, and how, on each kind of host.
 
-use miniestro_bench::timing::Process;
 use miniestro_bench::rivals::{tools, BenchHost};
+use miniestro_bench::timing::Process;
 use std::path::Path;
 
 #[test]
@@ -215,8 +215,8 @@ fn maestro_gets_the_desktop_window_every_tool_has_and_a_phone_field_tells_each_t
 fn an_ab_base_is_a_second_miniestro_run_from_the_base_build() {
     // web-bench's ab_base mode: the base ref's miniestro, built beside this one, is a tool of its
     // own (miniestro-base), told everything this field tells miniestro.
-    use miniestro_bench::schedule::AB_BASE;
     use miniestro_bench::rivals::{web_tools_for, with_ab_base};
+    use miniestro_bench::schedule::AB_BASE;
     let repo = Path::new("/work/miniestro");
     let plain = web_tools_for(repo, Some("pixel-7"));
     assert_eq!(
@@ -243,8 +243,8 @@ fn an_ab_base_is_a_second_miniestro_run_from_the_base_build() {
 fn an_android_ab_bases_the_fields_own_miniestro_build() {
     // android-bench's ab_base mode: on Linux the field's miniestro is `miniestro`; on the Windows
     // runner it is the native build, `miniestro-windows` (#87), so that is the one the base copies.
-    use miniestro_bench::schedule::AB_BASE;
     use miniestro_bench::rivals::{ab_base_of, tools_for, with_ab_base_of, Platform};
+    use miniestro_bench::schedule::AB_BASE;
     let linux = tools_for(
         Path::new("/work/miniestro"),
         &BenchHost::Unix,
@@ -437,8 +437,8 @@ fn a_phone_field_runs_a_flows_phone_copy_where_there_is_one() {
 
 #[test]
 fn the_android_field_drives_the_devices_chrome_with_every_tool_that_can() {
-    use miniestro_bench::schedule::DEVICE;
     use miniestro_bench::rivals::web_android_tools;
+    use miniestro_bench::schedule::DEVICE;
     let all = web_android_tools(Path::new("/work/miniestro"));
     let names: Vec<&str> = all.iter().map(|t| t.name.as_str()).collect();
     assert_eq!(names, ["miniestro", "maestro"]);

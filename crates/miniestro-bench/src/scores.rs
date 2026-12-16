@@ -12,8 +12,8 @@
 //! maestro) is scored on its best batch at its current version, per scenario and per
 //! measure; miniestro is scored on its latest batch only.
 
-use crate::podium::{Direction, MetricResult};
 use crate::aggregate::{cv, mean, median, stddev};
+use crate::podium::{Direction, MetricResult};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
