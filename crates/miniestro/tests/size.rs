@@ -84,9 +84,10 @@ fn the_embedded_agent_fits_its_budget() {
     // the app's last event): the jar is 16_450 with it.
     // Raised again, 2026-12-15, for the typing check against the tapped field (d65548a: Input reads
     // the field the tap opened, Throttle.editableAt): the jar is 16_924 with it.
-    // Raised again, 2026-12-16, for the cap on what a shell command may print back (Shell CAP):
-    // the jar is 17_039 with it.
-    const AGENT_BUDGET: usize = 17_100;
+    // Raised again, 2026-12-16, for the cap on what a shell command may print back and the deadline
+    // that keeps a hung command from wedging the agent (Shell CAP, DEADLINE_MS): the jar is 17_264
+    // with both.
+    const AGENT_BUDGET: usize = 17_350;
     let n = miniestro::android::AGENT_JAR.len();
     assert!(
         n > 0 && n <= AGENT_BUDGET,
