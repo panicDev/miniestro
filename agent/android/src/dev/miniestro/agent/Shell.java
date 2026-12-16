@@ -12,6 +12,14 @@ import java.util.List;
 final class Shell {
     private Shell() {}
 
+    /**
+     * The most a command may buffer: its output goes back as one JSON string, which must stay well
+     * under the 64 MiB frame the host accepts, and a phone has less memory than the host.
+     *
+     * shortcut: a command that legitimately prints more than this fails; raise it when a flow needs it.
+     */
+    private static final int CAP = 8 << 20;
+
     static void run(List<Object> argv, Codec.Emit o) throws Exception {
         String[] a = new String[argv.size()];
         for (int i = 0; i < a.length; i++) a[i] = String.valueOf(argv.get(i));
@@ -21,7 +29,14 @@ final class Shell {
         InputStream in = p.getInputStream();
         byte[] chunk = new byte[1 << 16];
         int n;
-        while ((n = in.read(chunk)) > 0) buf.write(chunk, 0, n);
+        while ((n = in.read(chunk)) > 0) {
+            if (buf.size() + n > CAP) {
+                p.destroyForcibly();
+                throw new IllegalStateException(
+                        "the command wrote more than " + CAP + " bytes of output");
+            }
+            buf.write(chunk, 0, n);
+        }
         int code = p.waitFor();
         o.put("code", code).put("out", buf.toString(StandardCharsets.UTF_8.name()));
     }

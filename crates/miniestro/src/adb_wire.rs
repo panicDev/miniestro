@@ -208,7 +208,7 @@ impl AdbWire {
             let mut head = [0u8; 5];
             read_shell(&mut s, &mut head, cmd)
                 .context("the shell ended without its exit status")?;
-            let mut body = vec![0u8; u32::from_le_bytes(head[1..].try_into().unwrap()) as usize];
+            let mut body = vec![0u8; shell_len(head, cmd)?];
             read_shell(&mut s, &mut body, cmd)?;
             match head[0] {
                 SHELL_STDOUT => out.stdout.extend(body),
@@ -349,6 +349,19 @@ pub fn silence_error(cmd: &str, waited: Duration) -> anyhow::Error {
 
 /// `read_exact`, except that a read meeting no byte for the wire's idle deadline is the silence
 /// error rather than the socket's own.
+/// A packet's declared body length. It arrives from the device, so it is refused before it sizes
+/// an allocation: a corrupt or hostile stream could otherwise ask for 4 GiB.
+fn shell_len(head: [u8; 5], cmd: &str) -> Result<usize> {
+    let len = u32::from_le_bytes(head[1..].try_into().unwrap()) as usize;
+    if len > crate::agent::MAX_FRAME {
+        bail!(
+            "the shell packet for `{cmd}` declares {len} bytes: the most is {}",
+            crate::agent::MAX_FRAME
+        );
+    }
+    Ok(len)
+}
+
 fn read_shell(s: &mut TcpStream, buf: &mut [u8], cmd: &str) -> Result<()> {
     let started = std::time::Instant::now();
     match s.read_exact(buf) {
@@ -364,4 +377,33 @@ pub fn timed_out(e: &std::io::Error) -> bool {
         e.kind(),
         std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn head(declared: u32) -> [u8; 5] {
+        let mut head = [0u8; 5];
+        head[0] = SHELL_STDOUT;
+        head[1..].copy_from_slice(&declared.to_le_bytes());
+        head
+    }
+
+    #[test]
+    fn a_shell_packet_past_a_frame_is_refused_before_it_sizes_an_allocation() {
+        for declared in [crate::agent::MAX_FRAME as u32 + 1, u32::MAX] {
+            let e = shell_len(head(declared), "printf hi")
+                .unwrap_err()
+                .to_string();
+            assert!(e.contains(&crate::agent::MAX_FRAME.to_string()), "{e}");
+            assert!(e.contains("printf hi"), "{e}");
+        }
+    }
+
+    #[test]
+    fn a_shell_packet_within_a_frame_has_the_length_it_declares() {
+        assert_eq!(shell_len(head(0), "printf hi").unwrap(), 0);
+        assert_eq!(shell_len(head(64), "printf hi").unwrap(), 64);
+    }
 }

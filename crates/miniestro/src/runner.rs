@@ -2486,21 +2486,32 @@ fn run_shell(command: &str, env: &[(String, String)], timeout: Duration) -> Resu
     let mut child = cmd
         .spawn()
         .map_err(|e| anyhow!("runShell: cannot start the shell: {e}"))?;
-    // Read the pipes on their own threads so a chatty command cannot block on a full pipe.
-    let mut out = child.stdout.take().unwrap();
-    let mut err = child.stderr.take().unwrap();
-    let out = std::thread::spawn(move || {
-        let mut s = String::new();
-        let _ = std::io::Read::read_to_string(&mut out, &mut s);
-        s
-    });
-    let err = std::thread::spawn(move || {
-        let mut s = String::new();
-        let _ = std::io::Read::read_to_string(&mut err, &mut s);
-        s
-    });
+    // Read the pipes on their own threads so a chatty command cannot block on a full pipe, and
+    // stop each one at a frame's worth of bytes so it cannot fill this process's memory either.
+    let cap = crate::agent::MAX_FRAME;
+    let over = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let reader = |pipe: Box<dyn std::io::Read + Send>,
+                  over: std::sync::Arc<std::sync::atomic::AtomicBool>| {
+        std::thread::spawn(move || {
+            let mut s = String::new();
+            let mut pipe = std::io::Read::take(pipe, cap as u64 + 1);
+            let _ = std::io::Read::read_to_string(&mut pipe, &mut s);
+            if s.len() > cap {
+                over.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+            s
+        })
+    };
+    let out = reader(Box::new(child.stdout.take().unwrap()), over.clone());
+    let err = reader(Box::new(child.stderr.take().unwrap()), over.clone());
     let start = std::time::Instant::now();
     let status = loop {
+        // Before the exit status: a cut-off pipe kills the command, and the cap is what a reader
+        // should be told about, not the SIGPIPE that followed from it.
+        if over.load(std::sync::atomic::Ordering::Relaxed) {
+            let _ = child.kill();
+            bail!("runShell: `{command}` wrote more than {cap} bytes of output");
+        }
         if let Some(status) = child.try_wait()? {
             break status;
         }
@@ -2808,4 +2819,29 @@ fn has_expansion(s: &Selector) -> bool {
         .into_iter()
         .any(nested)
         || s.contains_descendants.iter().any(has_expansion)
+}
+
+#[cfg(test)]
+mod shell_tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_shell_step_that_writes_more_than_a_frame_is_cut_off() {
+        let e = run_shell(
+            "dd if=/dev/zero bs=1048576 count=65",
+            &[],
+            Duration::from_secs(120),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains(&crate::agent::MAX_FRAME.to_string()), "{e}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_shell_step_still_returns_what_it_printed() {
+        let out = run_shell("printf 'hi\\n'", &[], Duration::from_secs(10)).unwrap();
+        assert_eq!(out, "hi");
+    }
 }
