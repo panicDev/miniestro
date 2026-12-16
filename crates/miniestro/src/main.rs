@@ -979,6 +979,10 @@ fn test(cli: &Cli, a: &TestArgs) -> Result<u8> {
         }
     }
     let shards = a.shard_split.or(a.shard_all).unwrap_or(1);
+    // A shard of 0 devices takes() the list empty: a run of nothing, which still passes.
+    if shards == 0 {
+        bail!("--shard-split and --shard-all take a number of devices, 1 or more");
+    }
     let serials = pick_devices(cli, shards)?;
     let serials: Vec<String> = serials.into_iter().take(shards).collect();
     // Each device's installs at once with the others' (they are apart); all done before a flow.

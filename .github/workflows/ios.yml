@@ -4,7 +4,9 @@ name: ios
 on:
   push:
     branches: [main, ios]
-    paths: ['agent/ios/**', 'crates/miniestro/**', 'bench/flows-ios/**', '.github/workflows/ios.yml']
+    paths: ['agent/ios/**', 'crates/miniestro/**', 'bench/flows-ios/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['agent/ios/**', 'crates/miniestro/**', 'bench/flows-ios/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/ios.yml']
   workflow_dispatch:
     inputs:
       app_only:
@@ -53,9 +55,10 @@ env:
   XCODE: newest-26
   IOS_RUNTIME: "26.2"
 
-# A push makes the run of the push before it stale; dispatched runs (one per filter) all run.
+# A push or a pull request replaces that branch's earlier run; dispatched runs (one per filter)
+# all run.
 concurrency:
-  group: ios-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  group: ios-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:

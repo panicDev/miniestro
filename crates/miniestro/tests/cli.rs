@@ -141,6 +141,19 @@ fn test_on_a_device_that_is_not_connected_says_so() {
 }
 
 #[test]
+fn a_shard_of_zero_devices_is_a_usage_error_not_a_green_run_of_nothing() {
+    // Zero devices would run no flow and exit 0: a suite that passed without testing anything.
+    let d = tempfile::tempdir().unwrap();
+    let f = d.path().join("w.yaml");
+    std::fs::write(&f, "url: http://127.0.0.1:1/\n---\n- launchApp\n").unwrap();
+    for flag in ["--shard-split", "--shard-all"] {
+        let o = miniestro(&["--platform", "web", "test", f.to_str().unwrap(), flag, "0"]);
+        assert_eq!(o.status.code(), Some(2), "{flag}: {}", text(&o));
+        assert!(text(&o).contains("--shard-split"), "{flag}: {}", text(&o));
+    }
+}
+
+#[test]
 fn maestro_flags_that_change_nothing_locally_are_accepted() {
     let d = tempfile::tempdir().unwrap();
     std::fs::write(d.path().join("a.yaml"), "appId: a\n---\n- back\n").unwrap();

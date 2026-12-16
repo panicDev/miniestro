@@ -10,6 +10,8 @@ on:
       - crates/miniestro/src/bidi.rs
       - crates/miniestro/src/firefox.rs
       - crates/miniestro/tests/device_firefox_android.rs
+      - Cargo.toml
+      - Cargo.lock
       - .github/workflows/firefox-android.yml
   workflow_dispatch:
 
