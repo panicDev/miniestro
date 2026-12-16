@@ -353,8 +353,7 @@ The iOS field is in the same harness and runs the same way; see `docs/benchmark.
 
 Binaries for macOS, Windows and Linux are on the
 [releases page](https://github.com/panicDev/miniestro/releases), each with the Android agent built in.
-There is nothing to install beside them: no JVM, no Node, no Gradle plugin. `v0.1.0` is the first
-release; replace `v0.1.1` below with a newer tag when there is one.
+There is nothing to install beside them: no JVM, no Node, no Gradle plugin. The snippets below name the latest release, `v0.1.3`.
 
 | Platform | Asset |
 |---|---|
@@ -366,7 +365,7 @@ release; replace `v0.1.1` below with a newer tag when there is one.
 ### Linux
 
 ```sh
-V=v0.1.1
+V=v0.1.3
 curl -fsSL -o miniestro "https://github.com/panicDev/miniestro/releases/download/$V/miniestro-x86_64-unknown-linux-musl"
 chmod +x miniestro
 sudo install -m 755 miniestro /usr/local/bin/miniestro
@@ -403,7 +402,7 @@ developer cannot be verified"). Clearing the quarantine flag on the download is 
 System Settings' "Open Anyway" does, and it is done here before the file is installed:
 
 ```sh
-V=v0.1.1
+V=v0.1.3
 # Apple silicon
 curl -fsSL -o miniestro "https://github.com/panicDev/miniestro/releases/download/$V/miniestro-aarch64-apple-darwin"
 # Intel
@@ -435,7 +434,7 @@ Download `miniestro-x86_64-pc-windows-msvc.exe` from the
 somewhere on `PATH`:
 
 ```powershell
-$V = "v0.1.1"
+$V = "v0.1.3"
 New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\miniestro" | Out-Null
 Invoke-WebRequest -Uri "https://github.com/panicDev/miniestro/releases/download/$V/miniestro-x86_64-pc-windows-msvc.exe" -OutFile "$env:LOCALAPPDATA\miniestro\miniestro.exe"
 $env:PATH = "$env:LOCALAPPDATA\miniestro;$env:PATH"   # add it to PATH for good in System Properties

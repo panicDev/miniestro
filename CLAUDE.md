@@ -3,7 +3,7 @@
 ## Releases
 
 - Every release build raises the patch version by one first: `[workspace.package] version` in `Cargo.toml` (0.1.0 → 0.1.1). `cargo` rewrites `Cargo.lock` itself. The binary's `--version` and the MCP `serverInfo` read it from there; nothing else restates it.
-- A local release build does not touch the README's `V=v0.1.0` install snippets: those name a tagged, published release, and follow the tag rather than the version.
+- A local release build does not touch the README's `V=<tag>` install snippets: those name a tagged, published release, and follow the tag rather than the version.
 
 ## Tests
 

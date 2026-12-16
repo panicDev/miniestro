@@ -9,7 +9,7 @@ members = ["crates/miniestro", "crates/miniestro-bench", "crates/miniestro-hotpa
 collapsible_if = "allow"
 
 [workspace.package]
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 # The compiler the code is written for: CI lints and tests on it (see ci.yml).
 rust-version = "1.100"
