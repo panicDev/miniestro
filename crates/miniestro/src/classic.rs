@@ -287,6 +287,10 @@ impl<D: Driver> Classic<D> {
                 // Safari answers nothing to a page script while a dialog is up, one the page
                 // opened on its own (a timer's) included: its window is the one looked into
                 // first, so the call ends with the dialog's news, not the driver's timeout.
+                // shortcut: a dialog that opens *while* a script waits in the page pauses the
+                // page and the script never answers (Safari's 120 s script timeout and the 130 s
+                // command timeout above it end only that call); upgrade by setting the script
+                // timeout from the call's own deadline and treating it as this same news.
                 if self.switch(ctx).is_ok() && self.dialog_shown(ctx) {
                     return Err(HELD.to_string());
                 }

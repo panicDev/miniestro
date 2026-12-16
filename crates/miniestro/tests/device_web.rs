@@ -4855,8 +4855,17 @@ fn a_waits_look_ends_with_a_dialog_the_page_opens_or_a_page_it_goes_to() {
     };
     let s = d.screen().unwrap();
     let mut s = d.screen_after_change(s, ms(200)).unwrap();
-    d.evaluate("void setTimeout(() => alert('Saved!'), 40)")
-        .unwrap();
+    // Safari answers nothing to a script held while a dialog is paused open, and a timer's fires
+    // during a wait in the page (an awaited script it never returns from): there the dialog is
+    // one a tap opens, found by the look after it.
+    if on_safari() {
+        d.evaluate("document.body.insertAdjacentHTML('beforeend', '<button id=\"save\" style=\"position:absolute;top:300px;left:20px\">Save</button>'); document.getElementById('save').onclick = () => alert('Saved!')").unwrap();
+        let (x, y) = centre_of_text(&mut d, "Save");
+        d.tap(x, y).unwrap();
+    } else {
+        d.evaluate("void setTimeout(() => alert('Saved!'), 40)")
+            .unwrap();
+    }
     let began = std::time::Instant::now();
     while !s.elements.iter().any(|e| e.text == "Saved!") {
         assert!(began.elapsed() < ms(3000), "the alert was never seen");
