@@ -28,6 +28,13 @@ final class MiniestroAgent: XCTestCase {
         let env = ProcessInfo.processInfo.environment
         let port = UInt16(env["MINIESTRO_PORT"] ?? "") ?? 22087
         let token = env["MINIESTRO_TOKEN"] ?? ""
+        // Nothing to compare against without one: any process on this Mac that guessed the empty
+        // string would drive the simulator, so an agent with no token does not listen at all. The
+        // host always sets one (TEST_RUNNER_MINIESTRO_TOKEN, whose prefix XCTest strips).
+        guard !token.isEmpty else {
+            print("miniestro agent: no MINIESTRO_TOKEN, not listening")
+            return
+        }
         Stillness.off()
         let listener = try Observer(port: port)
         let handler = Responder()
