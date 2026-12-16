@@ -4672,7 +4672,11 @@ fn a_swipe_on_a_drag_target_is_its_whole_time_to_the_page_and_a_fraction_of_it_t
     } else {
         70
     };
-    let seen = if on_webdriver() {
+    // Safari replays a drag's moves with pauses of its own: a 400 ms swipe reached the page as
+    // 784 ms on a runner. Under 2 s still says the page saw the swipe, not the settle's 5 s.
+    let seen = if on_safari() {
+        200.0..=2000.0
+    } else if on_webdriver() {
         200.0..=650.0
     } else {
         390.0..=410.0

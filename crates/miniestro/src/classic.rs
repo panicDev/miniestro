@@ -123,6 +123,17 @@ impl<D: Driver> Classic<D> {
     }
 
     /// A command on the tab `ctx`: its window made the current one first, if it is not.
+    /// `ctx` made the current window, as a command on it does.
+    fn switch(&mut self, ctx: Option<&str>) -> Result<(), WdError> {
+        match ctx.filter(|c| !c.is_empty() && self.current.as_deref() != Some(*c)) {
+            Some(ctx) => self
+                .driver
+                .command("POST", "/window", Some(&json!({"handle": ctx})))
+                .map(|_| self.current = Some(ctx.to_string())),
+            None => Ok(()),
+        }
+    }
+
     fn on(
         &mut self,
         ctx: Option<&str>,
@@ -130,15 +141,10 @@ impl<D: Driver> Classic<D> {
         path: &str,
         body: Option<&Value>,
     ) -> Result<Value, WdError> {
-        let switched = match ctx.filter(|c| !c.is_empty() && self.current.as_deref() != Some(*c)) {
-            Some(ctx) => self
-                .driver
-                .command("POST", "/window", Some(&json!({"handle": ctx})))
-                .map(|_| self.current = Some(ctx.to_string())),
-            None => Ok(()),
-        };
         // A window that cannot be switched to is looked into as one a command found gone.
-        let r = switched.and_then(|()| self.driver.command(method, path, body));
+        let r = self
+            .switch(ctx)
+            .and_then(|()| self.driver.command(method, path, body));
         match &r {
             Err(e) if e.error == HELD => self.dialog_opened(ctx),
             // The tab closed (Safari's Back closes a tab a page opened by itself, whenever it
@@ -277,6 +283,12 @@ impl<D: Driver> Classic<D> {
             "Runtime.evaluate" => {
                 if !params["contextId"].is_null() {
                     return Err("isolated worlds are not on Safari".to_string());
+                }
+                // Safari answers nothing to a page script while a dialog is up, one the page
+                // opened on its own (a timer's) included: its window is the one looked into
+                // first, so the call ends with the dialog's news, not the driver's timeout.
+                if self.switch(ctx).is_ok() && self.dialog_shown(ctx) {
+                    return Err(HELD.to_string());
                 }
                 let preload = if self.preload.is_empty() { Value::Null } else { json!(self.preload) };
                 let args = json!([params["expression"], preload, params["awaitPromise"].as_bool().unwrap_or(false), params["returnByValue"].as_bool().unwrap_or(false)]);
@@ -1408,7 +1420,7 @@ mod tests {
             json!({"expression": "1"}),
         )
         .unwrap();
-        assert_eq!(sent(&c).len(), n + 1);
+        assert!(!sent(&c)[n..].iter().any(|s| s.1 == "/window/handles"));
     }
 
     #[test]
@@ -1482,6 +1494,7 @@ mod tests {
             paths,
             [
                 "/actions",
+                "/alert/text",
                 "/execute/async",
                 "/alert/text",
                 "/window/handles"
@@ -1514,7 +1527,7 @@ mod tests {
             (s[0].0.as_str(), s[0].1.as_str(), &s[0].2),
             ("POST", "/window", &json!({"handle": "tab-2"}))
         );
-        assert_eq!(s.len(), 3, "switched once: {s:?}");
+        assert_eq!(s.len(), 5, "switched once: {s:?}");
         assert_eq!(c.transport().current.as_deref(), Some("tab-2"));
     }
 
@@ -1575,6 +1588,29 @@ mod tests {
     }
 
     #[test]
+    fn a_dialog_the_page_opened_on_its_own_ends_the_wait_before_the_script_is_sent() {
+        // Safari holds a page script until the dialog is answered: one a timer opened is looked
+        // for first, told of as Chrome tells of one, and no script goes to a page that hangs it.
+        let mut c = cdp(|m, p, _| match (m, p) {
+            ("GET", "/alert/text") => Ok(json!("Saved!")),
+            _ => Ok(json!({"value": 1})),
+        });
+        let r = c.call(
+            Some("tab-1"),
+            "Runtime.evaluate",
+            json!({"expression": "1"}),
+        );
+        assert!(r.is_ok(), "{r:?}");
+        let e = c.next_event(Duration::ZERO).unwrap().unwrap();
+        assert_eq!(e["method"], json!("Page.javascriptDialogOpening"));
+        assert_eq!(e["params"]["message"], json!("Saved!"));
+        assert!(
+            !sent(&c).iter().any(|s| s.1 == "/execute/async"),
+            "a script was sent to a page under a dialog"
+        );
+    }
+
+    #[test]
     fn a_page_script_is_run_in_the_page_and_its_value_comes_back() {
         let mut c = cdp(|_, _, _| Ok(json!({"value": {"state": [3, true]}})));
         let r = c
@@ -1585,12 +1621,11 @@ mod tests {
             )
             .unwrap();
         assert_eq!(r, json!({"result": {"value": {"state": [3, true]}}}));
-        let s = sent(&c);
+        let s: Vec<_> = sent(&c)
+            .into_iter()
+            .filter(|s| s.1 == "/execute/async")
+            .collect();
         assert_eq!(s.len(), 1, "{s:?}");
-        assert_eq!(
-            (s[0].0.as_str(), s[0].1.as_str()),
-            ("POST", "/execute/async")
-        );
         // The expression, no script to install first, awaited, by value.
         assert_eq!(s[0].2["args"], json!(["f()", null, true, true]));
         assert!(s[0].2["script"].as_str().unwrap().contains("eval"));
@@ -1654,7 +1689,10 @@ mod tests {
             json!({"expression": "1"}),
         )
         .unwrap();
-        let s = sent(&c);
+        let s: Vec<_> = sent(&c)
+            .into_iter()
+            .filter(|s| s.1 == "/execute/async")
+            .collect();
         assert_eq!(s.len(), 1, "kept here, nothing sent for them: {s:?}");
         assert_eq!(s[0].2["args"], json!(["1", ["track()"], false, false]));
     }
