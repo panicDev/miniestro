@@ -1228,26 +1228,34 @@ fn a_launch_whose_url_nothing_answers_fails_on_its_first_try() {
         return;
     }
     let Some(mut d) = device() else { return };
-    let port = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    let e = d
-        .launch_app(
-            &format!("http://127.0.0.1:{port}/start"),
-            &LaunchOptions {
-                stop_app: true,
-                ..Default::default()
-            },
-        )
-        .unwrap_err()
-        .to_string();
     let refused = if on_firefox() {
         "NS_ERROR_CONNECTION_REFUSED"
     } else {
         "net::ERR_CONNECTION_REFUSED"
     };
+    // A port another process took between the bind and the launch answers with its own error
+    // (a Windows runner's did: net::ERR_INVALID_HTTP_RESPONSE): another dead port, then.
+    let mut e = String::new();
+    for _ in 0..3 {
+        let port = TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        e = d
+            .launch_app(
+                &format!("http://127.0.0.1:{port}/start"),
+                &LaunchOptions {
+                    stop_app: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap_err()
+            .to_string();
+        if e.contains(refused) {
+            break;
+        }
+    }
     assert!(e.contains("could not open") && e.contains(refused), "{e}");
     assert_eq!(d.last_navigation().unwrap().tries, 1);
 }
@@ -2587,7 +2595,11 @@ fn a_settle_right_after_a_tap_asks_the_page_at_once_and_the_page_waits_out_the_q
     };
     let (click, asked, still) = (ms("clickAt"), ms("askedAt"), ms("stillAt"));
     let quiet = miniestro::web::web_quiet(true).as_secs_f64() * 1000.0;
-    let bound = if cfg!(target_os = "macos") {
+    // Safari: the ask looks for a dialog first (a page script is held under one), a round trip
+    // before it: the quiet plus half of it again (101 ms seen).
+    let bound = if on_safari() {
+        quiet * 1.5
+    } else if cfg!(target_os = "macos") {
         quiet
     } else {
         quiet / 2.0
