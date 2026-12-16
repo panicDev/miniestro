@@ -2594,11 +2594,27 @@ fn a_settle_right_after_a_tap_asks_the_page_at_once_and_the_page_waits_out_the_q
             .unwrap_or(f64::NAN)
     };
     let (click, asked, still) = (ms("clickAt"), ms("askedAt"), ms("stillAt"));
+    // The run's own round trip, three taken and the most kept: on Safari an evaluate is the
+    // dialog look before the script and the script itself, two driver round trips, as loaded
+    // as the ask was.
+    let mut trip: f64 = 0.0;
+    for _ in 0..3 {
+        let began = std::time::Instant::now();
+        d.evaluate("0").unwrap();
+        trip = trip.max(began.elapsed().as_secs_f64() * 1000.0);
+    }
     let quiet = miniestro::web::web_quiet(true).as_secs_f64() * 1000.0;
-    // Safari: the ask looks for a dialog first (a page script is held under one), a round trip
-    // before it: the quiet plus half of it again (101 ms seen).
+    // Safari: between the click and the ask go the tap's own answer, the dialog look after it
+    // (a script sent in the gap a dialog opens in is held for the driver's 120 s), the tab
+    // look, and the dialog look before the settle's script — no sleep of the quiet anywhere,
+    // but a loaded runner slows each round trip (206 ms seen, past the quiet and half of it
+    // again a constant allowed). The bound is the trip just measured, times the few the ask
+    // is away, floored so a fast runner's tight bound cannot flake. Where one round trip
+    // costs half the quiet, a host sleep of the quiet is inside the trips' own spread and can
+    // no longer be told from them: there the branch says only that the ask came within a few
+    // of the run's own round trips, and that the page waited the quiet out is the check below.
     let bound = if on_safari() {
-        quiet * 1.5
+        (trip * 4.0).max(quiet * 0.35)
     } else if cfg!(target_os = "macos") {
         quiet
     } else {
