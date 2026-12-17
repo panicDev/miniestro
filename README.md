@@ -101,7 +101,8 @@ Global flags go before or after the command: `--device`, `--platform`,
 `--auto-start-emulator`, `--start-emulator`, `--headed`, `--emulate`.
 `miniestro test` also takes `-e/--env`, `--env-file`, `--include-tags`, `--exclude-tags`,
 `--format`, `--output`, `--config`, `--retries`, `--shard-split`, `--shard-all`, `--app-file`,
-`--video`, `--continuous`, `--find-timeout`, `--slow-mo`, `--debug-output`.
+`--video`, `--continuous`, `--find-timeout`, `--slow-mo`, `--debug-output`,
+`--update-screenshots`.
 
 `--slow-mo MS` waits that long before each command, for watching a run or pacing a slow
 device. `slowMo: MS` in `config.yaml` does the same. The default of 0 leaves the pace to the app.

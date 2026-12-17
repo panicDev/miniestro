@@ -77,6 +77,7 @@ pub struct TestArgs {
     pub continuous: bool,
     pub video: bool,
     pub keep_animations: bool,
+    pub update_screenshots: bool,
     pub no_ansi: bool,
     pub headless: bool,
     pub flatten_debug_output: bool,
@@ -255,6 +256,10 @@ const TEST: &[Opt] = &[
     flag(
         "keep-animations",
         "Leave the device's animations on (miniestro turns them off by default)",
+    ),
+    flag(
+        "update-screenshots",
+        "Record assertScreenshot reference images instead of comparing",
     ),
     Opt {
         aliases: &["plain"],
@@ -656,6 +661,7 @@ fn build(path: &[&Spec], global: Given, g: Given) -> Result<Cli, String> {
             continuous: g.flag("continuous"),
             video: g.flag("video"),
             keep_animations: g.flag("keep-animations"),
+            update_screenshots: g.flag("update-screenshots"),
             no_ansi: g.flag("no-ansi"),
             headless: g.flag("headless"),
             flatten_debug_output: g.flag("flatten-debug-output"),

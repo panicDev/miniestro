@@ -102,7 +102,8 @@ Flag global diletakkan sebelum atau sesudah perintah: `--device`, `--platform`,
 `--auto-start-emulator`, `--start-emulator`, `--headed`, `--emulate`.
 `miniestro test` juga menerima `-e/--env`, `--env-file`, `--include-tags`, `--exclude-tags`,
 `--format`, `--output`, `--config`, `--retries`, `--shard-split`, `--shard-all`, `--app-file`,
-`--video`, `--continuous`, `--find-timeout`, `--slow-mo`, `--debug-output`.
+`--video`, `--continuous`, `--find-timeout`, `--slow-mo`, `--debug-output`,
+`--update-screenshots`.
 
 `--slow-mo MS` menunggu selama itu sebelum setiap perintah, untuk mengamati jalannya run
 atau menemani perangkat yang lambat. `slowMo: MS` di `config.yaml` melakukan hal yang sama.

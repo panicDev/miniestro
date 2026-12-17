@@ -35,6 +35,9 @@ pub struct RunOptions {
     /// a `notVisible` wait or condition) reads the tree only. On unless MINIESTRO_TEXT_RECOGNITION
     /// is `0`, `off`, `false` or `no`.
     pub text_recognition: bool,
+    /// `assertScreenshot` records its reference image instead of comparing against one, so a
+    /// changed screen becomes the new baseline (`--update-screenshots`).
+    pub update_screenshots: bool,
 }
 
 impl Default for RunOptions {
@@ -52,6 +55,7 @@ impl Default for RunOptions {
             text_recognition: crate::recognize::enabled(
                 std::env::var("MINIESTRO_TEXT_RECOGNITION").ok().as_deref(),
             ),
+            update_screenshots: false,
         }
     }
 }
@@ -535,13 +539,27 @@ impl<'a> Runner<'a> {
                 if !name.to_ascii_lowercase().ends_with(".png") {
                     name.push_str(".png");
                 }
-                let reference = self.flow_dir.join(&name);
-                if !reference.exists() {
-                    // The first run records what the screen looks like.
+                let reference = self.flow_dir.join(self.dev.platform()).join(&name);
+                // A baseline recorded before the platform folder existed still compares.
+                let legacy = self.flow_dir.join(&name);
+                if self.opts.update_screenshots {
+                    if let Some(dir) = reference.parent() {
+                        std::fs::create_dir_all(dir)?;
+                    }
                     std::fs::write(&reference, &png)?;
+                } else if !reference.exists() && !legacy.exists() {
+                    bail!(
+                        "no reference image {} for assertScreenshot (record one with --update-screenshots)",
+                        reference.display()
+                    );
                 } else {
+                    let known = if reference.exists() {
+                        reference
+                    } else {
+                        legacy
+                    };
                     // Row by row: two screenshots decoded whole were the most memory a flow used.
-                    let alike = crate::png::similarity_png(&std::fs::read(&reference)?, &png)?;
+                    let alike = crate::png::similarity_png(&std::fs::read(&known)?, &png)?;
                     let needed = threshold.unwrap_or(95.0);
                     if alike < needed {
                         let diff = self.output_file(
@@ -549,7 +567,11 @@ impl<'a> Runner<'a> {
                             "png",
                         )?;
                         std::fs::write(&diff, &png)?;
-                        bail!("the screen is {alike:.1}% like {name}, below {needed}% (it is saved as {})", diff.display());
+                        bail!(
+                            "the screen is {alike:.1}% like {}, below {needed}% (it is saved as {})",
+                            known.display(),
+                            diff.display()
+                        );
                     }
                 }
             }

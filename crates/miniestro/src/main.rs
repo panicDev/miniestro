@@ -1026,6 +1026,7 @@ fn test(cli: &Cli, a: &TestArgs) -> Result<u8> {
         env,
         video: a.video,
         fast_animations: !a.keep_animations,
+        update_screenshots: a.update_screenshots,
         ..Default::default()
     }
     .with_slow_mo(a.slow_mo, sel.slow_mo);

@@ -1523,7 +1523,7 @@ fn assert_screenshot_compares_with_a_reference_image() {
 }
 
 #[test]
-fn assert_screenshot_without_a_reference_saves_one() {
+fn assert_screenshot_without_a_reference_fails_and_names_the_flag() {
     let flows = tempfile::tempdir().unwrap();
     let out = tempfile::tempdir().unwrap();
     let r = run_with_output(
@@ -1532,8 +1532,73 @@ fn assert_screenshot_without_a_reference_saves_one() {
         out.path(),
         "appId: a\n---\n- assertScreenshot: new.png\n",
     );
+    assert_eq!(r.status, FlowStatus::Failed);
+    let e = r.error.unwrap_or_default();
+    assert!(e.contains("new.png"), "{e}");
+    assert!(e.contains("--update-screenshots"), "{e}");
+    assert!(!flows.path().join("new.png").exists(), "nothing recorded");
+}
+
+#[test]
+fn assert_screenshot_with_update_records_one_under_the_platform() {
+    let flows = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+    let path = flows.path().join("main.yaml");
+    let flow = parse_flow("appId: a\n---\n- assertScreenshot: new.png\n", Some(&path)).unwrap();
+    let r = Runner::new(
+        &mut app(),
+        RunOptions {
+            output_dir: Some(out.path().to_path_buf()),
+            update_screenshots: true,
+            ..opts()
+        },
+    )
+    .run_flow(&flow);
     assert_eq!(r.status, FlowStatus::Passed, "{:?}", r.error);
-    assert!(flows.path().join("new.png").exists());
+    assert!(flows.path().join("android/new.png").exists());
+    assert!(!flows.path().join("new.png").exists());
+}
+
+#[test]
+fn assert_screenshot_reads_the_platform_folder_before_the_flow_folder() {
+    let flows = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(flows.path().join("android")).unwrap();
+    std::fs::write(
+        flows.path().join("android/same.png"),
+        miniestro::png::solid_png(4, 8, [200, 200, 200]),
+    )
+    .unwrap();
+    std::fs::write(
+        flows.path().join("same.png"),
+        miniestro::png::solid_png(4, 8, [10, 10, 10]),
+    )
+    .unwrap();
+    let r = run_with_output(
+        &mut app(),
+        flows.path(),
+        out.path(),
+        "appId: a\n---\n- assertScreenshot: same.png\n",
+    );
+    assert_eq!(r.status, FlowStatus::Passed, "{:?}", r.error);
+}
+
+#[test]
+fn assert_screenshot_still_reads_a_baseline_beside_the_flow() {
+    let flows = tempfile::tempdir().unwrap();
+    let out = tempfile::tempdir().unwrap();
+    std::fs::write(
+        flows.path().join("same.png"),
+        miniestro::png::solid_png(4, 8, [200, 200, 200]),
+    )
+    .unwrap();
+    let r = run_with_output(
+        &mut app(),
+        flows.path(),
+        out.path(),
+        "appId: a\n---\n- assertScreenshot: same.png\n",
+    );
+    assert_eq!(r.status, FlowStatus::Passed, "{:?}", r.error);
 }
 
 #[test]
