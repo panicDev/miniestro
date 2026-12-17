@@ -1,5 +1,6 @@
 //! Miniestro: a fast, Maestro-compatible end-to-end test runner for mobile apps.
 
+pub mod a11y;
 pub mod adb_wire;
 pub mod agent;
 pub mod android;

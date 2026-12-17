@@ -203,6 +203,10 @@ pub enum Cmd {
     AssertTrue {
         condition: String,
     },
+    /// The screen's controls are all named, and no two share a name.
+    AssertAccessible {
+        rules: Vec<crate::a11y::Rule>,
+    },
     ExtendedWaitUntil {
         visible: Option<Selector>,
         not_visible: Option<Selector>,
@@ -516,6 +520,28 @@ fn command(
         "assertTrue" => Cmd::AssertTrue {
             condition: text_arg(arg, &f, "condition")?,
         },
+        "assertAccessible" => {
+            let rules: Vec<String> = match arg {
+                Value::Sequence(s) => s.iter().filter_map(scalar).collect(),
+                Value::Mapping(_) => f.str_list("rules")?,
+                v => scalar(v).into_iter().collect(),
+            };
+            Cmd::AssertAccessible {
+                rules: rules
+                    .iter()
+                    .map(|r| {
+                        crate::a11y::Rule::parse(r).ok_or_else(|| {
+                            format!(
+                                "`{r}` is not a rule assertAccessible knows ({})",
+                                crate::a11y::Rule::ALL
+                                    .map(crate::a11y::Rule::name)
+                                    .join(", ")
+                            )
+                        })
+                    })
+                    .collect::<FlowResult<Vec<_>>>()?,
+            }
+        }
         "swipe" => Cmd::Swipe(Swipe {
             direction: f.str("direction")?,
             start: f.str("start")?,

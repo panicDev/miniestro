@@ -49,6 +49,43 @@ fn a_flow_launches_taps_and_asserts() {
 }
 
 #[test]
+fn assert_accessible_names_an_unnamed_control_and_the_rule() {
+    use miniestro::screen::{CLICKABLE, ENABLED, VISIBLE};
+    let mut d = FakeDevice::new();
+    d.add_screen(
+        "home",
+        FakeScreen::new(vec![
+            node("", [10, 10, 110, 110]).flags(VISIBLE | ENABLED | CLICKABLE),
+            node("Continue", [10, 200, 300, 260]),
+        ]),
+    );
+    d.show("home");
+    let err = fails(&mut d, "- assertAccessible\n");
+    assert!(err.contains("unlabeledClickable"), "{err}");
+    assert!(err.contains("[10,10][110,110]"), "{err}");
+}
+
+#[test]
+fn assert_accessible_passes_a_named_screen_and_narrows_to_the_rules_asked() {
+    use miniestro::screen::{CLICKABLE, ENABLED, VISIBLE};
+    let mut d = FakeDevice::new();
+    d.add_screen(
+        "home",
+        FakeScreen::new(vec![
+            node("Delete", [10, 10, 110, 110]).flags(VISIBLE | ENABLED | CLICKABLE),
+            node("Delete", [10, 200, 110, 300]).flags(VISIBLE | ENABLED | CLICKABLE),
+        ]),
+    );
+    d.show("home");
+    let err = fails(&mut d, "- assertAccessible:\n    rules: [duplicateLabel]\n");
+    assert!(err.contains("duplicateLabel"), "{err}");
+    passes(
+        &mut d,
+        "- assertAccessible:\n    rules: [unlabeledClickable]\n",
+    );
+}
+
+#[test]
 fn a_near_miss_names_the_label_the_screen_has() {
     let mut d = app();
     let err = fails(&mut d, "- tapOn: Sgn in\n");

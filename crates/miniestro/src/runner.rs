@@ -709,6 +709,35 @@ impl<'a> Runner<'a> {
                     bail!("Assertion is false: {condition}");
                 }
             }
+            Cmd::AssertAccessible { rules } => {
+                let screen = self.dev.screen()?;
+                let rules = if rules.is_empty() {
+                    &crate::a11y::Rule::ALL[..]
+                } else {
+                    rules
+                };
+                let found = crate::a11y::find_rules(&screen, rules);
+                if !found.is_empty() {
+                    let problems: Vec<String> = found
+                        .iter()
+                        .map(|f| {
+                            let e = &screen.elements[f.element];
+                            let name = e.label();
+                            let named = if name.is_empty() {
+                                String::new()
+                            } else {
+                                format!(" {name:?}")
+                            };
+                            format!("{}:{named} at {}", f.rule.name(), e.bounds)
+                        })
+                        .collect();
+                    bail!(
+                        "{} control(s) a name cannot reach:\n    {}",
+                        found.len(),
+                        problems.join("\n    ")
+                    );
+                }
+            }
             Cmd::EvalScript { script } => {
                 self.js.expand(script)?;
             }
@@ -2596,6 +2625,14 @@ pub fn describe(cmd: &Cmd) -> String {
             }
         }
         Cmd::AssertVisible(s) => format!("Assert that {} is visible", describe_selector(s)),
+        Cmd::AssertAccessible { rules } if !rules.is_empty() => format!(
+            "Assert accessible ({})",
+            rules
+                .iter()
+                .map(|r| r.name())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
         Cmd::AssertNotVisible(s) => format!("Assert that {} is not visible", describe_selector(s)),
         Cmd::InputText { text } => format!("Input text {text}"),
         Cmd::RunFlow(r) => format!(
@@ -2765,6 +2802,7 @@ fn may_change_the_app(cmd: &Cmd) -> bool {
         Cmd::AssertVisible(..)
             | Cmd::AssertNotVisible(..)
             | Cmd::AssertTrue { .. }
+            | Cmd::AssertAccessible { .. }
             | Cmd::AssertScreenshot { .. }
             | Cmd::AssertDarkMode { .. }
             | Cmd::ExtendedWaitUntil { .. }
@@ -2803,6 +2841,7 @@ fn name_of(cmd: &Cmd) -> &'static str {
         Cmd::EraseText { .. } => "EraseText",
         Cmd::InputRandom { .. } => "InputRandom",
         Cmd::AssertTrue { .. } => "AssertTrue",
+        Cmd::AssertAccessible { .. } => "AssertAccessible",
         Cmd::ExtendedWaitUntil { .. } => "ExtendedWaitUntil",
         Cmd::Swipe(..) => "Swipe",
         Cmd::ScrollUntilVisible(..) => "ScrollUntilVisible",

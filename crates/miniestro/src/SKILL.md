@@ -31,7 +31,7 @@ miniestro screenshot    # screenshot.png
 ```
 
 Use the labels and ids `miniestro hierarchy` prints in selectors. `miniestro mcp` serves the same
-over the Model Context Protocol (tools: look, run, screenshot).
+over the Model Context Protocol (tools: look, run, save, screenshot).
 
 ## Write a flow
 
@@ -55,11 +55,17 @@ appId: com.example.app
 ```
 
 Also: `back`, `pressKey`, `swipe`, `eraseText`, `hideKeyboard`, `extendedWaitUntil`,
-`assertNotVisible`, `assertTrue`, `copyTextFrom`, `pasteText`, `setClipboard`, `takeScreenshot`,
+`assertNotVisible`, `assertTrue`, `assertAccessible`, `copyTextFrom`, `pasteText`, `setClipboard`, `takeScreenshot`,
 `runScript` / `evalScript` (JavaScript, with `http`, `faker` and `require`), `repeat`, `retry`,
 `openLink`, `setLocation`, `setPermissions`, `setAirplaneMode`, `setDarkMode`, and
 maestro-runner's `wait`, `runShell`, `dragAndDrop`, `openNotifications`, `acceptAlert`,
 `dismissAlert`, and `runFlow` with `else`.
+
+`assertAccessible` audits the screen the way a screen reader sees it: every control needs a text,
+a description, a hint, or a child with one, and no two controls may share a name (an agent's
+`tapOn` cannot tell those apart either). It checks every rule; name the ones to check with
+`- assertAccessible: {rules: [duplicateLabel]}` (`unlabeledClickable`, `duplicateLabel`). The
+failure lists each finding with its bounds, so a flow doubles as an accessibility test.
 
 ## When a flow fails
 

@@ -1,5 +1,6 @@
 //! Reading Maestro flow files.
 
+use miniestro::a11y::Rule;
 use miniestro::flow::{parse_flow, Cmd, RandomKind, Selector};
 
 fn cmds(yaml: &str) -> Vec<Cmd> {
@@ -558,4 +559,35 @@ fn an_app_id_that_would_break_the_header_is_rejected_whatever_breaks_it() {
         assert!(check_app_id(bad).is_err(), "{bad:?} was accepted");
     }
     assert!(check_app_id("com.example.app").is_ok());
+}
+
+#[test]
+fn assert_accessible_takes_the_rules_to_check() {
+    assert_eq!(
+        one("- assertAccessible"),
+        Cmd::AssertAccessible { rules: vec![] },
+        "bare: every rule"
+    );
+    assert_eq!(
+        one("- assertAccessible:\n    rules:\n      - unlabeledClickable"),
+        Cmd::AssertAccessible {
+            rules: vec![Rule::UnlabeledClickable]
+        }
+    );
+    assert_eq!(
+        one("- assertAccessible:\n    - duplicateLabel"),
+        Cmd::AssertAccessible {
+            rules: vec![Rule::DuplicateLabel]
+        }
+    );
+    let e = parse_flow(
+        "appId: a\n---\n- assertAccessible:\n    rules: [smallTarget]\n",
+        None,
+    )
+    .unwrap_err();
+    assert!(
+        e.msg.contains("smallTarget") && e.msg.contains("unlabeledClickable"),
+        "an unknown rule names the ones there are: {:?}",
+        e.msg
+    );
 }
