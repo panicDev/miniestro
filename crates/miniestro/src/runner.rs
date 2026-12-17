@@ -1224,9 +1224,22 @@ impl<'a> Runner<'a> {
                     Some(Err(seen)) => format!("\n    recognised on screen: {seen}"),
                     None => String::new(),
                 };
+                let hints = crate::select::near(&screen, sel);
+                let hints = if hints.is_empty() {
+                    String::new()
+                } else {
+                    let names: Vec<String> = hints
+                        .iter()
+                        .map(|&i| {
+                            let e = &screen.elements[i];
+                            format!("{:?} at {}", e.label(), e.bounds)
+                        })
+                        .collect();
+                    format!("\n    did you mean: {}", names.join(" | "))
+                };
                 bail!(
                     "Element not found: {}
-    on screen: {}{drawn}",
+    on screen: {}{drawn}{hints}",
                     describe_selector(sel),
                     on_screen(&screen)
                 );

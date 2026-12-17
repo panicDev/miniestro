@@ -4,7 +4,7 @@ use miniestro::flow::Selector;
 use miniestro::screen::{
     Element, Rect, ScreenTree, CHECKED, CLICKABLE, ENABLED, FOCUSED, SELECTED, VISIBLE,
 };
-use miniestro::select::select;
+use miniestro::select::{near, select};
 
 /// A node at `depth` (parents are the closest shallower node before it), visible and enabled.
 fn n(depth: u16, text: &str, b: [i32; 4]) -> Element {
@@ -705,5 +705,60 @@ fn a_name_match_looks_at_text_and_id_wherever_the_element_is() {
     assert!(
         !names_match(&row, &Selector::default()),
         "a selector with neither names nothing"
+    );
+}
+
+fn near_texts(s: &ScreenTree, sel: &Selector) -> Vec<String> {
+    near(s, sel)
+        .iter()
+        .map(|&i| s.elements[i].label().to_string())
+        .collect()
+}
+
+#[test]
+fn near_names_the_closest_labels_when_nothing_matches() {
+    let s = screen(vec![
+        n(0, "Sign in", [0, 0, 100, 50]),
+        n(0, "Welcome", [0, 60, 100, 110]),
+        n(0, "Sign up", [0, 120, 100, 170]),
+    ]);
+    assert_eq!(
+        near_texts(&s, &text("Sgn in")),
+        vec!["Sign in", "Sign up"],
+        "closest first, and the label sharing no word is left out"
+    );
+    assert!(
+        near(&s, &text("Payment")).is_empty(),
+        "nothing alike says nothing"
+    );
+}
+
+#[test]
+fn near_reads_words_in_any_order_and_takes_three() {
+    let s = screen(vec![
+        n(0, "Continue", [0, 0, 100, 50]),
+        n(0, "Count", [0, 60, 100, 110]),
+        n(0, "Count down", [0, 120, 100, 170]),
+        n(0, "Cancel", [0, 180, 100, 230]),
+        n(0, "Count again", [0, 240, 100, 290]),
+    ]);
+    let found = near_texts(&s, &text("down count"));
+    assert_eq!(found[0], "Count down", "every word, not one");
+    assert_eq!(found.len(), 3, "at most three: {found:?}");
+}
+
+#[test]
+fn near_reads_the_id_when_the_selector_names_only_one() {
+    let mut row = n(0, "Row 40", [0, 0, 100, 50]);
+    row.id = "row_40".into();
+    let s = screen(vec![row, n(0, "Row 39", [0, 60, 100, 110])]);
+    let by_id = Selector {
+        id: Some("row_4l".into()),
+        ..Default::default()
+    };
+    assert_eq!(near_texts(&s, &by_id), vec!["Row 40"]);
+    assert!(
+        near(&s, &Selector::default()).is_empty(),
+        "a selector naming nothing suggests nothing"
     );
 }

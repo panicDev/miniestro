@@ -236,6 +236,84 @@ pub fn select_mounted(screen: &ScreenTree, sel: &Selector) -> Result<Vec<usize>,
     select_where(screen, sel, false)
 }
 
+/// Up to three elements whose text (or id) reads closest to what `sel` asked for, closest
+/// first: for a lookup that found nothing, so a near miss is named in the screen's own wording.
+pub fn near(screen: &ScreenTree, sel: &Selector) -> Vec<usize> {
+    let (want, by_id) = match (&sel.text, &sel.id) {
+        (Some(t), _) => (t.as_str(), false),
+        (None, Some(i)) => (i.as_str(), true),
+        (None, None) => return Vec::new(),
+    };
+    let want = words(want);
+    if want.is_empty() {
+        return Vec::new();
+    }
+    let mut found: Vec<(usize, u32)> = (0..screen.elements.len())
+        .filter(|&i| screen.matchable(i))
+        .filter_map(|i| {
+            let e = &screen.elements[i];
+            let score = score(&want, &words(if by_id { &e.id } else { e.label() }));
+            (score > 0).then_some((i, score))
+        })
+        .collect();
+    // Equal scores keep the screen's order.
+    found.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    found.into_iter().take(3).map(|(i, _)| i).collect()
+}
+
+/// A value's words, lowercase: what a near miss is judged on.
+fn words(s: &str) -> Vec<String> {
+    s.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
+/// How close `have` reads to `want`: each wanted word counts once, by its best match there.
+fn score(want: &[String], have: &[String]) -> u32 {
+    want.iter()
+        .map(|w| {
+            have.iter()
+                .map(|h| {
+                    if h == w {
+                        3
+                    } else if h.starts_with(w.as_str()) || w.starts_with(h.as_str()) {
+                        2
+                    } else if (w.len() > 2 && h.contains(w.as_str()))
+                        || w.contains(h.as_str())
+                        || (w.len() > 2 && h.len() > 2 && edits(w, h) <= 2)
+                    {
+                        1
+                    } else {
+                        0
+                    }
+                })
+                .max()
+                .unwrap_or(0)
+        })
+        .sum()
+}
+
+/// The fewest single-character insertions, deletions and substitutions turning `a` into `b`.
+fn edits(a: &str, b: &str) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.iter().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let above = row[j + 1];
+            row[j + 1] = if ca == cb {
+                diagonal
+            } else {
+                1 + diagonal.min(above).min(row[j])
+            };
+            diagonal = above;
+        }
+    }
+    row[b.len()]
+}
+
 fn select_where(
     screen: &ScreenTree,
     sel: &Selector,

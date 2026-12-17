@@ -49,6 +49,17 @@ fn a_flow_launches_taps_and_asserts() {
 }
 
 #[test]
+fn a_near_miss_names_the_label_the_screen_has() {
+    let mut d = app();
+    let err = fails(&mut d, "- tapOn: Sgn in\n");
+    assert!(err.contains("Element not found: \"Sgn in\""), "{err}");
+    assert!(
+        err.contains("did you mean: \"Sign in\""),
+        "the screen's own wording, not just what was typed: {err}"
+    );
+}
+
+#[test]
 fn a_missing_element_fails_the_flow_with_a_clear_error() {
     let mut d = app();
     let r = run(&mut d, "appId: com.app\n---\n- tapOn: Register\n- back\n");
