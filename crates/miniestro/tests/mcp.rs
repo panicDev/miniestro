@@ -66,7 +66,7 @@ fn tools_list_describes_look_run_and_screenshot() {
         .iter()
         .map(|t| t["name"].as_str().unwrap())
         .collect();
-    assert_eq!(names, vec!["look", "run", "screenshot"]);
+    assert_eq!(names, vec!["look", "run", "save", "screenshot"]);
     for t in r["result"]["tools"].as_array().unwrap() {
         assert_eq!(t["inputSchema"]["type"], "object");
     }
@@ -104,6 +104,88 @@ fn run_executes_flow_commands_and_reports_each_step_and_the_new_screen() {
         text.contains("\"Welcome\""),
         "the screen after the commands: {text}"
     );
+}
+
+#[test]
+fn save_writes_the_commands_the_session_ran_as_a_flow() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("flows/checkout.yaml");
+    let mut s = server();
+    let r = call(
+        &mut s,
+        10,
+        "tools/call",
+        json!({"name": "run", "arguments": {"appId": "com.app", "commands": "- tapOn: Sign in\n- assertVisible: Welcome"}}),
+    );
+    assert_eq!(r["result"]["isError"], false, "{}", tool_text(&r));
+    let r = call(
+        &mut s,
+        11,
+        "tools/call",
+        json!({"name": "save", "arguments": {"path": path.to_str().unwrap()}}),
+    );
+    assert_eq!(r["result"]["isError"], false, "{}", tool_text(&r));
+    let written = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(
+        written,
+        "appId: com.app\n---\n- tapOn: Sign in\n- assertVisible: Welcome\n"
+    );
+    assert!(
+        miniestro::flow::parse_flow(&written, Some(&path)).is_ok(),
+        "what is saved is a flow: {written}"
+    );
+}
+
+#[test]
+fn save_leaves_out_the_commands_of_a_failed_run() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("f.yaml");
+    let mut s = server();
+    call(
+        &mut s,
+        12,
+        "tools/call",
+        json!({"name": "run", "arguments": {"commands": "- tapOn: Nowhere", "timeoutMs": 100}}),
+    );
+    call(
+        &mut s,
+        13,
+        "tools/call",
+        json!({"name": "run", "arguments": {"commands": "- assertVisible: Sign in"}}),
+    );
+    call(
+        &mut s,
+        14,
+        "tools/call",
+        json!({"name": "save", "arguments": {"path": path.to_str().unwrap()}}),
+    );
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "appId: unknown.app\n---\n- assertVisible: Sign in\n"
+    );
+}
+
+#[test]
+fn save_takes_commands_of_its_own_and_writes_no_flow_it_cannot_parse() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("f.yaml");
+    let mut s = server();
+    let r = call(
+        &mut s,
+        15,
+        "tools/call",
+        json!({"name": "save", "arguments": {"path": path.to_str().unwrap(), "appId": "com.app", "commands": "- tapOn: {bad"}}),
+    );
+    assert_eq!(r["result"]["isError"], true, "{}", tool_text(&r));
+    assert!(!path.exists(), "nothing written");
+    let r = call(
+        &mut s,
+        16,
+        "tools/call",
+        json!({"name": "save", "arguments": {}}),
+    );
+    assert_eq!(r["result"]["isError"], true);
+    assert!(tool_text(&r).contains("path"), "{}", tool_text(&r));
 }
 
 #[test]
@@ -195,7 +277,7 @@ fn the_fixed_replies_stay_the_same() {
         )
         .to_string(),
         concat!(
-            r#"{"id":1,"jsonrpc":"2.0","result":{"capabilities":{"tools":{}},"instructions":"Drive an app (Android, iOS) or a web page: `look` to see the screen, `run` to execute Maestro flow commands (tapOn, inputText, assertVisible, swipe...), `screenshot` for a picture.","protocolVersion":"2024-11-05","serverInfo":{"name":"miniestro","version":""#,
+            r#"{"id":1,"jsonrpc":"2.0","result":{"capabilities":{"tools":{}},"instructions":"Drive an app (Android, iOS) or a web page: `look` to see the screen, `run` to execute Maestro flow commands (tapOn, inputText, assertVisible, swipe...), `save` to write the commands that ran as a flow file, `screenshot` for a picture.","protocolVersion":"2024-11-05","serverInfo":{"name":"miniestro","version":""#,
             env!("CARGO_PKG_VERSION"),
             r#""}}}"#
         )
@@ -203,7 +285,7 @@ fn the_fixed_replies_stay_the_same() {
     assert_eq!(
         call(&mut s, 2, "initialize", json!({})).to_string(),
         concat!(
-            r#"{"id":2,"jsonrpc":"2.0","result":{"capabilities":{"tools":{}},"instructions":"Drive an app (Android, iOS) or a web page: `look` to see the screen, `run` to execute Maestro flow commands (tapOn, inputText, assertVisible, swipe...), `screenshot` for a picture.","protocolVersion":"2025-06-18","serverInfo":{"name":"miniestro","version":""#,
+            r#"{"id":2,"jsonrpc":"2.0","result":{"capabilities":{"tools":{}},"instructions":"Drive an app (Android, iOS) or a web page: `look` to see the screen, `run` to execute Maestro flow commands (tapOn, inputText, assertVisible, swipe...), `save` to write the commands that ran as a flow file, `screenshot` for a picture.","protocolVersion":"2025-06-18","serverInfo":{"name":"miniestro","version":""#,
             env!("CARGO_PKG_VERSION"),
             r#""}}}"#
         )
@@ -214,7 +296,7 @@ fn the_fixed_replies_stay_the_same() {
     );
     assert_eq!(
         call(&mut s, 3, "tools/list", json!({})).to_string(),
-        r#"{"id":3,"jsonrpc":"2.0","result":{"tools":[{"description":"List what is on the device's screen: one line per element with its text, id, position and whether it is clickable.","inputSchema":{"properties":{},"type":"object"},"name":"look"},{"description":"Run Maestro flow commands (YAML list) on the device, e.g. \"- tapOn: Sign in\\n- inputText: hello\". Returns each step's result and the screen afterwards.","inputSchema":{"properties":{"appId":{"description":"The app for launchApp / stopApp (on the web, the page's URL); remembered for later calls","type":"string"},"commands":{"description":"A YAML list of Maestro commands","type":"string"},"timeoutMs":{"description":"How long a command waits for its element (default 10000)","type":"integer"}},"required":["commands"],"type":"object"},"name":"run"},{"description":"A PNG screenshot of the device's screen.","inputSchema":{"properties":{},"type":"object"},"name":"screenshot"}]}}"#
+        r#"{"id":3,"jsonrpc":"2.0","result":{"tools":[{"description":"List what is on the device's screen: one line per element with its text, id, position and whether it is clickable.","inputSchema":{"properties":{},"type":"object"},"name":"look"},{"description":"Run Maestro flow commands (YAML list) on the device, e.g. \"- tapOn: Sign in\\n- inputText: hello\". Returns each step's result and the screen afterwards.","inputSchema":{"properties":{"appId":{"description":"The app for launchApp / stopApp (on the web, the page's URL); remembered for later calls","type":"string"},"commands":{"description":"A YAML list of Maestro commands","type":"string"},"timeoutMs":{"description":"How long a command waits for its element (default 10000)","type":"integer"}},"required":["commands"],"type":"object"},"name":"run"},{"description":"Write a flow file (appId and the commands that ran) so the session can be run again as a test. Every `run` that passed is kept, in order; pass `commands` to save just those.","inputSchema":{"properties":{"appId":{"description":"The app for the flow's header (default: the one this session ran)","type":"string"},"commands":{"description":"A YAML list to save instead of what ran","type":"string"},"path":{"description":"Where the flow file goes, e.g. flows/checkout.yaml","type":"string"}},"required":["path"],"type":"object"},"name":"save"},{"description":"A PNG screenshot of the device's screen.","inputSchema":{"properties":{},"type":"object"},"name":"screenshot"}]}}"#
     );
     assert_eq!(
         call(&mut s, 4, "prompts/get", json!({})).to_string(),

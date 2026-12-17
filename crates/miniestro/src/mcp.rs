@@ -3,7 +3,8 @@
 //! connected between calls; it is connected on the first call that needs it.
 //!
 //! Tools: `look` (what is on screen, a line per element), `run` (flow commands as YAML, then
-//! each step's result and the screen after), `screenshot` (a PNG).
+//! each step's result and the screen after), `save` (the commands that ran, as a flow file),
+//! `screenshot` (a PNG).
 
 use crate::device::Device;
 use crate::flow::{check_app_id, parse_flow};
@@ -19,6 +20,8 @@ pub struct McpServer {
     connect: DeviceFactory,
     device: Option<Box<dyn Device>>,
     app_id: Option<String>,
+    /// The commands of each `run` that passed, in order: what `save` writes.
+    sent: Vec<String>,
 }
 
 const PROTOCOL_VERSION: &str = "2025-06-18";
@@ -29,6 +32,7 @@ impl McpServer {
             connect,
             device: None,
             app_id: None,
+            sent: Vec::new(),
         }
     }
 
@@ -87,6 +91,7 @@ impl McpServer {
                 .and_then(|d| d.screen())
                 .map(|s| (describe_screen(&s), false)),
             "run" => self.run(args),
+            "save" => self.save(args),
             "screenshot" => {
                 return match self.device().and_then(|d| d.screenshot()) {
                     Ok(png) => {
@@ -158,7 +163,43 @@ impl McpServer {
         }
         text.push_str("\nScreen now:\n");
         text.push_str(&describe_screen(&dev.screen()?));
+        if !failed && !commands.trim().is_empty() {
+            self.sent.push(commands.trim().to_string());
+        }
         Ok((text, failed))
+    }
+
+    /// Writes the commands that ran (or `commands`, given) as a flow file: the session an agent
+    /// drove becomes the test that runs it again.
+    fn save(&mut self, args: &Value) -> Result<(String, bool)> {
+        let Some(path) = args["path"].as_str().filter(|p| !p.is_empty()) else {
+            return Ok(("save needs a path for the flow file".into(), true));
+        };
+        if let Some(app) = args["appId"].as_str() {
+            self.app_id = Some(app.to_string());
+        }
+        let app = self.app_id.clone().unwrap_or_else(|| "unknown.app".into());
+        if let Err(e) = check_app_id(&app) {
+            return Ok((e, true));
+        }
+        let body = match args["commands"].as_str() {
+            Some(c) => c.trim().to_string(),
+            None => self.sent.join("\n"),
+        };
+        if body.is_empty() {
+            return Ok(("nothing ran to save yet".into(), true));
+        }
+        let yaml = format!("appId: {app}\n---\n{body}\n");
+        // Written only when it parses: a flow file that fails to parse is worse than none.
+        if let Err(e) = parse_flow(&yaml, Some(std::path::Path::new(path))) {
+            return Ok((e.msg, true));
+        }
+        let file = std::path::Path::new(path);
+        if let Some(dir) = file.parent().filter(|d| !d.as_os_str().is_empty()) {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::write(file, &yaml)?;
+        Ok((format!("saved {path}\n{yaml}"), false))
     }
 }
 
@@ -187,7 +228,7 @@ pub fn object<const N: usize>(fields: [(&str, Value); N]) -> Value {
     Value::Object(m)
 }
 
-const INSTRUCTIONS: &str = "Drive an app (Android, iOS) or a web page: `look` to see the screen, `run` to execute Maestro flow commands (tapOn, inputText, assertVisible, swipe...), `screenshot` for a picture.";
+const INSTRUCTIONS: &str = "Drive an app (Android, iOS) or a web page: `look` to see the screen, `run` to execute Maestro flow commands (tapOn, inputText, assertVisible, swipe...), `save` to write the commands that ran as a flow file, `screenshot` for a picture.";
 
 const TOOLS: &str = r#"{"tools": [
     {
@@ -203,6 +244,15 @@ const TOOLS: &str = r#"{"tools": [
             "appId": {"type": "string", "description": "The app for launchApp / stopApp (on the web, the page's URL); remembered for later calls"},
             "timeoutMs": {"type": "integer", "description": "How long a command waits for its element (default 10000)"}
         }, "required": ["commands"]}
+    },
+    {
+        "name": "save",
+        "description": "Write a flow file (appId and the commands that ran) so the session can be run again as a test. Every `run` that passed is kept, in order; pass `commands` to save just those.",
+        "inputSchema": {"type": "object", "properties": {
+            "path": {"type": "string", "description": "Where the flow file goes, e.g. flows/checkout.yaml"},
+            "appId": {"type": "string", "description": "The app for the flow's header (default: the one this session ran)"},
+            "commands": {"type": "string", "description": "A YAML list to save instead of what ran"}
+        }, "required": ["path"]}
     },
     {
         "name": "screenshot",
