@@ -3,6 +3,8 @@
 //!
 //!   MINIESTRO_DEVICE=emulator-5554 cargo test --test device_flows -- --test-threads=1
 
+#[path = "common/hardware.rs"]
+mod hardware;
 use miniestro::android::AndroidDevice;
 use miniestro::flow::parse_flow;
 use miniestro::runner::{FlowStatus, RunOptions, Runner};
@@ -13,7 +15,7 @@ mod location;
 use location::gps_fix;
 
 fn device() -> Option<AndroidDevice> {
-    let serial = std::env::var("MINIESTRO_DEVICE").ok()?;
+    let serial = hardware::serial()?;
     let mut d = AndroidDevice::connect(&serial).expect("connect");
     d.disable_animations().unwrap();
     Some(d)
@@ -757,7 +759,7 @@ fn animations_are_off_before_a_connected_device_does_anything() {
     // The agent starts in the background (connecting returns at once): its start turns them
     // off before the first request is answered, and a launch while it starts turns them off
     // itself before the app starts.
-    let Some(serial) = std::env::var("MINIESTRO_DEVICE").ok() else {
+    let Some(serial) = hardware::serial() else {
         return;
     };
     let adb = miniestro::android::Adb::new(&serial);

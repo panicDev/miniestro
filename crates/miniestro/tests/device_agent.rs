@@ -2,6 +2,8 @@
 //! (`MINIESTRO_DEVICE=emulator-5554 cargo test --test device_agent -- --test-threads=1`) and pass
 //! trivially otherwise.
 
+#[path = "common/hardware.rs"]
+mod hardware;
 use miniestro::android::{Adb, AndroidAgent};
 use serde_json::json;
 
@@ -10,8 +12,7 @@ mod location;
 use location::gps_fix;
 
 fn device() -> Option<Adb> {
-    let serial = std::env::var("MINIESTRO_DEVICE").ok()?;
-    Some(Adb::new(&serial))
+    Some(Adb::new(&hardware::serial()?))
 }
 
 #[test]

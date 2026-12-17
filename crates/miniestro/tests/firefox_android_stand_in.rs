@@ -4,6 +4,8 @@
 //! MINIESTRO_WEB=1 and MINIESTRO_WEB_BROWSER=firefox (a Firefox here), on Unix; otherwise it passes
 //! without running. One test in its own binary: it sets ANDROID_HOME for the process.
 
+#[path = "common/hardware.rs"]
+mod hardware;
 #[cfg(unix)]
 #[test]
 fn firefox_on_android_is_started_by_its_config_forwarded_on_the_same_port_and_driven_over_bidi() {
@@ -11,7 +13,7 @@ fn firefox_on_android_is_started_by_its_config_forwarded_on_the_same_port_and_dr
     use std::io::{BufRead, BufReader, Write};
     use std::os::unix::fs::PermissionsExt;
 
-    if std::env::var("MINIESTRO_WEB").is_err()
+    if !hardware::web()
         || !std::env::var("MINIESTRO_WEB_BROWSER").is_ok_and(|b| b.eq_ignore_ascii_case("firefox"))
     {
         return;

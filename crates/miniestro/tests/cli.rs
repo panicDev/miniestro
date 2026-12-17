@@ -1,5 +1,7 @@
 //! The `miniestro` command line, run as a user would run it.
 
+#[path = "common/hardware.rs"]
+mod hardware;
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -164,7 +166,7 @@ fn maestro_flags_that_change_nothing_locally_are_accepted() {
 /// A whole run on a device, with a JUnit report (needs MINIESTRO_DEVICE).
 #[test]
 fn test_runs_a_flow_on_a_device_and_writes_junit() {
-    let Ok(serial) = std::env::var("MINIESTRO_DEVICE") else {
+    let Some(serial) = hardware::serial() else {
         return;
     };
     let d = tempfile::tempdir().unwrap();
@@ -193,7 +195,7 @@ fn test_runs_a_flow_on_a_device_and_writes_junit() {
 
 #[test]
 fn a_failing_flow_exits_one_on_a_device() {
-    let Ok(serial) = std::env::var("MINIESTRO_DEVICE") else {
+    let Some(serial) = hardware::serial() else {
         return;
     };
     let d = tempfile::tempdir().unwrap();
@@ -223,7 +225,7 @@ fn a_missing_env_file_is_a_usage_error_naming_it() {
 
 #[test]
 fn screenshot_saves_a_png_of_the_device_screen() {
-    let Ok(serial) = std::env::var("MINIESTRO_DEVICE") else {
+    let Some(serial) = hardware::serial() else {
         return;
     };
     let d = tempfile::tempdir().unwrap();
@@ -235,7 +237,7 @@ fn screenshot_saves_a_png_of_the_device_screen() {
 
 #[test]
 fn retries_run_a_failing_flow_again_and_report_each_attempt() {
-    let Ok(serial) = std::env::var("MINIESTRO_DEVICE") else {
+    let Some(serial) = hardware::serial() else {
         return;
     };
     let d = tempfile::tempdir().unwrap();
@@ -373,7 +375,7 @@ fn a_missing_app_file_is_a_usage_error_naming_it() {
 
 #[test]
 fn app_file_installs_the_app_before_the_run() {
-    let Ok(serial) = std::env::var("MINIESTRO_DEVICE") else {
+    let Some(serial) = hardware::serial() else {
         return;
     };
     let apk = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -412,7 +414,7 @@ fn app_file_installs_the_app_before_the_run() {
 
 #[test]
 fn latency_measures_agent_round_trips_on_a_device() {
-    let Ok(serial) = std::env::var("MINIESTRO_DEVICE") else {
+    let Some(serial) = hardware::serial() else {
         return;
     };
     let o = miniestro(&["--device", &serial, "latency", "--count", "5"]);
@@ -430,7 +432,7 @@ fn latency_measures_agent_round_trips_on_a_device() {
 #[test]
 fn continuous_runs_the_flows_again_when_one_changes() {
     use std::io::{BufRead, BufReader};
-    let Ok(serial) = std::env::var("MINIESTRO_DEVICE") else {
+    let Some(serial) = hardware::serial() else {
         return;
     };
     let d = tempfile::tempdir().unwrap();
@@ -472,7 +474,7 @@ fn continuous_runs_the_flows_again_when_one_changes() {
 
 #[test]
 fn a_session_runs_commands_one_at_a_time_and_saves_them_as_a_flow() {
-    let Ok(serial) = std::env::var("MINIESTRO_DEVICE") else {
+    let Some(serial) = hardware::serial() else {
         return;
     };
     let d = tempfile::tempdir().unwrap();

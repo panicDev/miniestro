@@ -2,13 +2,15 @@
 //! MINIESTRO_ANDROID_BROWSER=org.mozilla.firefox (Firefox installed there). Without them they pass
 //! without running.
 
+#[path = "common/hardware.rs"]
+mod hardware;
 use miniestro::device::{Device, LaunchOptions};
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 
 /// The device to drive Firefox on, when both are named.
 fn device() -> Option<String> {
-    let serial = std::env::var("MINIESTRO_DEVICE").ok()?;
+    let serial = hardware::serial()?;
     std::env::var("MINIESTRO_ANDROID_BROWSER")
         .ok()
         .filter(|p| p.starts_with("org.mozilla."))?;

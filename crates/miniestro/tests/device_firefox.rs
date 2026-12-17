@@ -1,13 +1,15 @@
 //! Tests against a real Firefox: run with MINIESTRO_WEB=1 (and MINIESTRO_FIREFOX=<path> where
 //! Firefox is not installed in the usual place). Without it they pass without running.
 
+#[path = "common/hardware.rs"]
+mod hardware;
 use miniestro::firefox::{find_firefox, Firefox};
 use serde_json::json;
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 
 fn firefox() -> Option<std::path::PathBuf> {
-    if std::env::var("MINIESTRO_WEB").is_err() {
+    if !hardware::web() {
         return None;
     }
     Some(find_firefox().expect("Firefox, for MINIESTRO_WEB"))

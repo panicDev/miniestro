@@ -33,4 +33,4 @@ Drive Android emulators, real phones, iOS simulators and desktop browsers from o
 ## Environment
 
 - Measured on 2026-12-15: `cargo +stable llvm-cov --workspace` alone reports 83.3% of lines against a floor of 89.0, because the web run is the difference. Measure the web suite before calling a local figure a regression.
-- `ANDROID_HOME` or `ANDROID_SDK_ROOT` points at the SDK. `MINIESTRO_DEVICE`, `MINIESTRO_WEB`, `MINIESTRO_CHROME` and `MINIESTRO_AGENT_JAR` select a device, the web suite, a browser binary, and the agent jar.
+- `ANDROID_HOME` or `ANDROID_SDK_ROOT` points at the SDK. `MINIESTRO_DEVICE`, `MINIESTRO_WEB`, `MINIESTRO_CHROME` and `MINIESTRO_AGENT_JAR` select a device, the web suite, a browser binary, and the agent jar. `MINIESTRO_REQUIRE_DEVICE` makes a run fail, rather than skip, when the device or browser it should have used is missing.

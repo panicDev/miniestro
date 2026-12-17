@@ -2,6 +2,8 @@
 //! Chrome is not installed in the usual place). Without it they pass without running. With
 //! MINIESTRO_WEB_BROWSER=firefox the same tests drive Firefox (Chrome's own tests are skipped).
 
+#[path = "common/hardware.rs"]
+mod hardware;
 use miniestro::chrome::{browser_for, find_chrome, is_headless_shell, Browser};
 use miniestro::device::{Device, LaunchOptions};
 use miniestro::web::WebDevice;
@@ -34,7 +36,7 @@ fn phones() -> bool {
 /// Chrome, for the tests of Chrome itself (its switches, its processes): none on a Firefox or
 /// Safari run.
 fn chrome() -> Option<std::path::PathBuf> {
-    if std::env::var("MINIESTRO_WEB").is_err() || on_webdriver() {
+    if on_webdriver() || !hardware::web() {
         return None;
     }
     Some(find_chrome().expect("Chrome, for MINIESTRO_WEB"))
@@ -155,12 +157,12 @@ Connection: close
 
 /// The browser this run drives, launched headless.
 fn device() -> Option<WebDevice> {
-    if std::env::var("MINIESTRO_WEB").is_ok() && on_firefox() {
+    if hardware::web() && on_firefox() {
         let path =
             miniestro::firefox::find_firefox().expect("Firefox, for MINIESTRO_WEB_BROWSER=firefox");
         return Some(WebDevice::launch_firefox(&path, true).unwrap());
     }
-    if std::env::var("MINIESTRO_WEB").is_ok() && on_safari() {
+    if hardware::web() && on_safari() {
         return Some(
             WebDevice::launch_safari()
                 .expect("Safari through safaridriver (`sudo safaridriver --enable` once)"),
@@ -177,7 +179,7 @@ fn phone_device(name: &str) -> Option<WebDevice> {
         return None;
     }
     let phone = miniestro::web::emulation(name).unwrap();
-    if std::env::var("MINIESTRO_WEB").is_ok() && on_firefox() {
+    if hardware::web() && on_firefox() {
         let path =
             miniestro::firefox::find_firefox().expect("Firefox, for MINIESTRO_WEB_BROWSER=firefox");
         return Some(WebDevice::launch_firefox_as(&path, true, Some(phone)).unwrap());

@@ -6,6 +6,8 @@
 //!
 //! Elsewhere, or without them, they pass without running.
 
+#[path = "common/hardware.rs"]
+mod hardware;
 use miniestro::safari::{find_safaridriver, ios_simulator_capabilities, Safari};
 use serde_json::json;
 use std::io::{BufRead, BufReader, Write};
@@ -38,7 +40,7 @@ fn serve(page: &'static str) -> String {
 
 #[test]
 fn a_launched_safari_answers_and_opens_a_page() {
-    if !cfg!(target_os = "macos") || std::env::var("MINIESTRO_WEB").is_err() {
+    if !cfg!(target_os = "macos") || !hardware::web() {
         return;
     }
     let url = serve(PAGE);
