@@ -46,6 +46,8 @@ pub struct FlowConfig {
     pub on_flow_start: Vec<Step>,
     pub on_flow_complete: Vec<Step>,
     pub properties: BTreeMap<String, String>,
+    /// The requests a web page is answered for instead of the network (see `NetworkMock`).
+    pub network: Vec<crate::device::NetworkMock>,
 }
 
 /// One command of a flow with the fields every command takes.
@@ -400,12 +402,60 @@ fn parse_config(v: &Value) -> FlowResult<FlowConfig> {
                 .insert(scalar(k).unwrap_or_default(), scalar(v).unwrap_or_default());
         }
     }
+    if let Some(n) = f.get("network") {
+        c.network = parse_network(n)?;
+    }
     // Maestro accepts these and so do we; they change nothing on a local run.
     for ignored in ["jsEngine", "androidWebViewHierarchy", "extendedWaitUntil"] {
         f.get(ignored);
     }
     f.finish()?;
     Ok(c)
+}
+
+/// The `network:` answers, in the order a request takes the first that matches.
+fn parse_network(v: &Value) -> FlowResult<Vec<crate::device::NetworkMock>> {
+    v.as_sequence()
+        .ok_or_else(|| "`network` must be a list of mocks (`- url: ...`)".to_string())?
+        .iter()
+        .map(parse_mock)
+        .collect()
+}
+
+/// One request answered: `url` (a glob) and what to answer it with.
+fn parse_mock(v: &Value) -> FlowResult<crate::device::NetworkMock> {
+    let map = v
+        .as_mapping()
+        .ok_or("a network mock must be a map (`url: ...`)")?;
+    let f = Fields::new("a network mock", map);
+    let url = f
+        .str("url")?
+        .ok_or("a network mock needs a `url` (a glob)")?;
+    let method = f.str("method")?;
+    let status = f.int("status")?.unwrap_or(200);
+    let status = match u16::try_from(status) {
+        Ok(s) if (100..600).contains(&s) => s,
+        _ => return Err(format!("`status` must be 100 to 599, not {status}")),
+    };
+    let body = f.str("body")?.unwrap_or_default();
+    let mut headers = Vec::new();
+    if let Some(h) = f.get("headers") {
+        let h = h.as_mapping().ok_or("`headers` must be a map")?;
+        for (k, v) in h {
+            headers.push((
+                scalar(k).ok_or("a header name must be text")?,
+                scalar(v).unwrap_or_default(),
+            ));
+        }
+    }
+    f.finish()?;
+    Ok(crate::device::NetworkMock {
+        url,
+        method,
+        status,
+        body,
+        headers,
+    })
 }
 
 pub fn parse_steps(v: &Value) -> FlowResult<Vec<Step>> {

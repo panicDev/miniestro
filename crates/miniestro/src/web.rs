@@ -3,7 +3,7 @@
 //! stored), `stopApp` closes the tab.
 
 use crate::chrome::Browser;
-use crate::device::{Device, Key, LaunchOptions, Settled, SwipeEnd};
+use crate::device::{Device, Key, LaunchOptions, NetworkMock, Settled, SwipeEnd};
 use crate::screen::{Element, Rect, ScreenTree};
 use anyhow::{anyhow, bail, Context, Result};
 use serde_json::{json, Value};
@@ -108,6 +108,10 @@ pub struct WebDevice {
     /// Whether the screen has been read since the last launch: until then the last read is of
     /// the page before, and tells nothing of what this one showed.
     read_since_launch: bool,
+    /// The flow's `network:` answers, handed over before its first launch.
+    mocks: Vec<NetworkMock>,
+    /// The page sessions Fetch has been enabled on: armed once, before a navigation.
+    armed: std::collections::HashSet<String>,
 }
 
 /// What a scroll's drag brought back with it: as of round trip `at`.
@@ -526,6 +530,8 @@ impl WebDevice {
             expects: None,
             expects_id: None,
             read_since_launch: false,
+            mocks: Vec::new(),
+            armed: Default::default(),
         })
     }
 
@@ -677,6 +683,14 @@ impl WebDevice {
                 });
             }
             "Page.javascriptDialogClosed" if e["sessionId"] == session => self.dialog = None,
+            // A request the flow answers itself, or lets through: any wait pumps, so a
+            // navigation's own requests are answered as they come.
+            "Fetch.requestPaused" if e["sessionId"] == session => {
+                let (method, params) = paused(&self.mocks, p);
+                self.browser
+                    .cdp
+                    .call(e["sessionId"].as_str(), method, params)?;
+            }
             "Page.screencastFrame" => {
                 if let Some(r) = &mut self.recording {
                     r.count += 1;
@@ -1326,6 +1340,33 @@ impl WebDevice {
         Ok(())
     }
 
+    /// The flow's mocks armed on the current page's session, once: Chrome holds back a request
+    /// that matches one of them until the flow answers it (see `paused`).
+    fn arm_mocks(&mut self) -> Result<()> {
+        let Some(session) = self.page.as_ref().map(|p| p.session.clone()) else {
+            return Ok(());
+        };
+        if self.mocks.is_empty() || !self.armed.insert(session.clone()) {
+            return Ok(());
+        }
+        // Chrome's `*` crosses `/`, so a `**` glob is its `*`; the mock itself decides at the
+        // pause whether the request really is its own (a pattern that only nearly fits).
+        let patterns: Vec<Value> = self
+            .mocks
+            .iter()
+            .map(|m| json!({"urlPattern": m.url.replace("**", "*")}))
+            .collect();
+        self.browser
+            .cdp
+            .call(
+                Some(&session),
+                "Fetch.enable",
+                json!({"patterns": patterns}),
+            )
+            .with_context(|| "network mocks need Chrome: this browser holds no request back")?;
+        Ok(())
+    }
+
     /// The page goes to `url`; back once it has loaded. A navigation aborted (net::ERR_ABORTED:
     /// on a slow machine the tab Chrome started with can still be loading its own blank page,
     /// which cuts the flow's short) goes again, up to NAVIGATE_TRIES in all; one the machine had
@@ -1333,6 +1374,7 @@ impl WebDevice {
     /// document already open (its URL but for the fragment) loads nothing: there at once. A
     /// dialog the page opens as it loads holds its load until answered: back with it open.
     fn navigate(&mut self, url: &str) -> Result<()> {
+        self.arm_mocks()?;
         // A Firefox tab can have no document in it yet (a busy machine's new tab, its content
         // process still starting): Firefox refuses the navigation before making it, and it is
         // asked for again in the same tab once there is one. (A fresh tab instead waits on a
@@ -2500,6 +2542,11 @@ impl Device for WebDevice {
         "web"
     }
 
+    fn mock_network(&mut self, mocks: Vec<NetworkMock>) -> Result<()> {
+        self.mocks = mocks;
+        Ok(())
+    }
+
     fn close(&mut self) -> Option<crate::phases::Phases> {
         self.tell_launch();
         // A Firefox miniestro launched has no phases line: stopped here, as its drop would a
@@ -3564,9 +3611,189 @@ const HTML5_DRAG_JS: &str = "(fx, fy, tx, ty) => { const at = document.elementFr
 /// false on a page of another origin (nothing cleared there).
 const CLEAR_SITE_JS: &str = "(async (origin) => { if (location.origin !== origin) return false; try { localStorage.clear(); sessionStorage.clear(); } catch (e) {} if (self.indexedDB && indexedDB.databases) for (const d of await indexedDB.databases()) await new Promise(r => { const q = indexedDB.deleteDatabase(d.name); q.onsuccess = q.onerror = q.onblocked = () => r(); }); if (self.caches) for (const k of await caches.keys()) await caches.delete(k); if (navigator.serviceWorker) for (const w of await navigator.serviceWorker.getRegistrations()) await w.unregister(); return true; })";
 
+/// A paused request answered: the first mock that matches it, or Chrome's continue.
+fn paused(mocks: &[NetworkMock], p: &Value) -> (&'static str, Value) {
+    let request = &p["request"];
+    let id = p["requestId"].as_str().unwrap_or_default();
+    let answer = mocks.iter().find(|m| {
+        m.answers(
+            request["method"].as_str().unwrap_or_default(),
+            request["url"].as_str().unwrap_or_default(),
+        )
+    });
+    match answer {
+        Some(m) => ("Fetch.fulfillRequest", fulfilled(id, m)),
+        None => ("Fetch.continueRequest", json!({"requestId": id})),
+    }
+}
+
+/// A mock as Chrome fulfils with it: its status, its headers (a content type named for it when
+/// the mock names none) and its body, base64 as the protocol takes it.
+fn fulfilled(id: &str, m: &NetworkMock) -> Value {
+    let mut headers: Vec<Value> = m
+        .headers
+        .iter()
+        .map(|(name, value)| json!({"name": name, "value": value}))
+        .collect();
+    if !m
+        .headers
+        .iter()
+        .any(|(name, _)| name.eq_ignore_ascii_case("content-type"))
+    {
+        let json_body = matches!(m.body.trim_start().chars().next(), Some('{' | '['));
+        let kind = if json_body {
+            "application/json"
+        } else {
+            "text/plain; charset=utf-8"
+        };
+        headers.push(json!({"name": "content-type", "value": kind}));
+    }
+    json!({
+        "requestId": id,
+        "responseCode": m.status,
+        "responseHeaders": headers,
+        "body": crate::mcp::base64(m.body.as_bytes()),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn a_mock_of_users() -> NetworkMock {
+        NetworkMock {
+            url: "**/api/users".into(),
+            method: Some("GET".into()),
+            status: 503,
+            body: r#"{"error":"down"}"#.into(),
+            headers: vec![("content-type".into(), "application/json".into())],
+        }
+    }
+
+    fn paused_request(id: &str, method: &str, url: &str) -> Value {
+        json!({"requestId": id, "request": {"method": method, "url": url}})
+    }
+
+    #[test]
+    fn a_paused_request_is_fulfilled_with_its_mock_or_let_through() {
+        let p = paused_request("7", "GET", "http://x.test/api/users");
+        let (method, params) = paused(&[a_mock_of_users()], &p);
+        assert_eq!(method, "Fetch.fulfillRequest");
+        assert_eq!(params["responseCode"], 503);
+        assert_eq!(params["body"], crate::mcp::base64(br#"{"error":"down"}"#));
+        assert_eq!(
+            params["responseHeaders"],
+            json!([{"name": "content-type", "value": "application/json"}])
+        );
+        // Another method on the same URL is not this mock's.
+        let p = paused_request("8", "POST", "http://x.test/api/users");
+        let (method, params) = paused(&[a_mock_of_users()], &p);
+        assert_eq!(method, "Fetch.continueRequest");
+        assert_eq!(params, json!({"requestId": "8"}));
+    }
+
+    #[test]
+    fn a_mock_names_the_content_type_it_does_not_give() {
+        let p = paused_request("9", "GET", "http://x.test/api/users");
+        let plain = NetworkMock {
+            headers: vec![],
+            body: "pong".into(),
+            ..a_mock_of_users()
+        };
+        let (_, params) = paused(&[plain], &p);
+        assert_eq!(
+            params["responseHeaders"],
+            json!([{"name": "content-type", "value": "text/plain; charset=utf-8"}])
+        );
+        let jsoned = NetworkMock {
+            headers: vec![],
+            body: "  [1]".into(),
+            ..a_mock_of_users()
+        };
+        let (_, params) = paused(&[jsoned], &p);
+        assert_eq!(
+            params["responseHeaders"],
+            json!([{"name": "content-type", "value": "application/json"}])
+        );
+    }
+
+    /// A scripted browser that keeps every call it was sent.
+    fn keeping() -> (WebDevice, std::sync::Arc<std::sync::Mutex<Vec<Value>>>) {
+        let sent = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let kept = sent.clone();
+        let mut d = crate::scripted::device(
+            false,
+            Box::new(move |m| {
+                kept.lock().unwrap().push(m.clone());
+                vec![crate::scripted::usual(m)]
+            }),
+        );
+        d.page = Some(Page {
+            target: "tab".into(),
+            session: "tab".into(),
+        });
+        (d, sent)
+    }
+
+    fn sent_methods(sent: &std::sync::Mutex<Vec<Value>>) -> Vec<String> {
+        sent.lock()
+            .unwrap()
+            .iter()
+            .map(|m| m["method"].as_str().unwrap_or_default().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn a_page_is_armed_with_its_mocks_once_before_it_navigates() {
+        let (mut d, sent) = keeping();
+        d.mock_network(vec![a_mock_of_users()]).unwrap();
+        d.arm_mocks().unwrap();
+        d.arm_mocks().unwrap();
+        let calls = sent.lock().unwrap();
+        let enable: Vec<&Value> = calls
+            .iter()
+            .filter(|m| m["method"] == "Fetch.enable")
+            .collect();
+        assert_eq!(enable.len(), 1, "armed once");
+        // Chrome's `*` crosses `/`: the flow's `**` is its `*`.
+        assert_eq!(
+            enable[0]["params"]["patterns"],
+            json!([{"urlPattern": "*/api/users"}])
+        );
+        // No mocks, nothing to arm.
+        let (mut d, sent) = keeping();
+        d.arm_mocks().unwrap();
+        assert!(!sent_methods(&sent).contains(&"Fetch.enable".to_string()));
+    }
+
+    #[test]
+    fn a_paused_request_is_answered_on_the_page_that_asked() {
+        let (mut d, sent) = keeping();
+        d.mock_network(vec![a_mock_of_users()]).unwrap();
+        let paused = json!({
+            "method": "Fetch.requestPaused",
+            "sessionId": "tab",
+            "params": paused_request("7", "GET", "http://x.test/api/users"),
+        });
+        d.on_event(&paused).unwrap();
+        d.mock_network(vec![]).unwrap();
+        d.on_event(&paused).unwrap();
+        let calls = sent.lock().unwrap();
+        let answered: Vec<&Value> = calls
+            .iter()
+            .filter(|m| {
+                m["method"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .starts_with("Fetch.")
+            })
+            .collect();
+        assert_eq!(answered.len(), 2);
+        assert_eq!(answered[0]["method"], "Fetch.fulfillRequest");
+        assert_eq!(answered[0]["params"]["responseCode"], 503);
+        assert_eq!(answered[1]["method"], "Fetch.continueRequest");
+        assert_eq!(answered[1]["params"]["requestId"], "7");
+    }
 
     /// What Firefox says when a call on a tab finds no document in it within its own 100 ms
     /// (a busy machine's new tab, its content process still starting): the tab is not gone.

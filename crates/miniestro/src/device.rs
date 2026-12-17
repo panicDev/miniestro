@@ -117,6 +117,29 @@ pub struct LaunchOptions {
     pub fast_animations: bool,
 }
 
+/// An answer a flow gives a web page's request instead of the network's (see `network:` in a
+/// flow header). `url` is a glob: `*` within a path segment, `**` across them, so a query string
+/// needs a trailing `*` too.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NetworkMock {
+    pub url: String,
+    /// The request's method, any case: any when absent.
+    pub method: Option<String>,
+    pub status: u16,
+    pub body: String,
+    pub headers: Vec<(String, String)>,
+}
+
+impl NetworkMock {
+    /// Whether this mock answers `method` on `url`.
+    pub fn answers(&self, method: &str, url: &str) -> bool {
+        self.method
+            .as_deref()
+            .is_none_or(|m| m.eq_ignore_ascii_case(method))
+            && crate::workspace::glob_matches(&self.url, url)
+    }
+}
+
 fn unsupported<T>(what: &str) -> Result<T> {
     bail!("{what} is not supported on this device")
 }
@@ -315,6 +338,13 @@ pub trait Device {
     }
     fn clear_state(&mut self, app: &str) -> Result<()>;
 
+    /// The answers this flow gives instead of the network's: a web page's requests, mocked
+    /// before its scripts see them. Only a browser has any.
+    fn mock_network(&mut self, mocks: Vec<NetworkMock>) -> Result<()> {
+        let _ = mocks;
+        unsupported("network mocking")
+    }
+
     fn open_link(&mut self, _link: &str, _app: Option<&str>, _browser: bool) -> Result<()> {
         unsupported("openLink")
     }
@@ -434,6 +464,24 @@ pub trait Device {
 #[cfg(test)]
 mod tests {
     use super::Device;
+
+    #[test]
+    fn a_mock_answers_its_glob_and_its_method_alone() {
+        let m = crate::device::NetworkMock {
+            url: "**/api/users*".into(),
+            method: Some("GET".into()),
+            status: 200,
+            body: String::new(),
+            headers: vec![],
+        };
+        assert!(m.answers("get", "https://x.test/v2/api/users"));
+        assert!(m.answers("GET", "https://x.test/api/users?page=2"));
+        assert!(!m.answers("POST", "https://x.test/api/users"));
+        assert!(!m.answers("GET", "https://x.test/api/user"));
+        // No method: every one of them.
+        let any = crate::device::NetworkMock { method: None, ..m };
+        assert!(any.answers("DELETE", "https://x.test/api/users"));
+    }
 
     #[test]
     fn a_device_other_than_a_launched_browser_has_no_phases_to_tell_at_its_close() {

@@ -607,3 +607,40 @@ fn a_selector_takes_a_role_a_placeholder_and_a_test_id() {
     assert_eq!(t.selector.text.as_deref(), Some("Go"));
     assert_eq!(t.selector.role.as_deref(), Some("button"));
 }
+
+#[test]
+fn the_header_reads_the_network_mocks_a_flow_answers_with() {
+    let flow = parse_flow(
+        "appId: http://x\nnetwork:\n  - url: '**/api/users'\n    method: GET\n    status: 503\n    body: '{\"error\":\"down\"}'\n    headers:\n      content-type: application/json\n  - url: '**/api/ping'\n---\n- launchApp\n",
+        None,
+    )
+    .unwrap();
+    let mocks = flow.config.network;
+    assert_eq!(mocks.len(), 2);
+    assert_eq!(mocks[0].url, "**/api/users");
+    assert_eq!(mocks[0].method.as_deref(), Some("GET"));
+    assert_eq!(mocks[0].status, 503);
+    assert_eq!(mocks[0].body, "{\"error\":\"down\"}");
+    assert_eq!(
+        mocks[0].headers,
+        vec![("content-type".to_string(), "application/json".to_string())]
+    );
+    // Unsaid, an answer is a 200 with nothing in it.
+    assert_eq!(mocks[1].method, None);
+    assert_eq!(mocks[1].status, 200);
+    assert_eq!(mocks[1].body, "");
+    assert!(mocks[1].headers.is_empty());
+}
+
+#[test]
+fn a_network_mock_needs_a_url_and_names_a_field_it_does_not_have() {
+    let err = |yaml: &str| parse_flow(yaml, None).unwrap_err().to_string();
+    let e = err("appId: a\nnetwork:\n  - status: 200\n---\n- launchApp\n");
+    assert!(e.contains("needs a `url`"), "{e}");
+    let e = err("appId: a\nnetwork:\n  - url: '**/x'\n    body_file: x.json\n---\n- launchApp\n");
+    assert!(e.contains("unknown field `body_file`"), "{e}");
+    let e = err("appId: a\nnetwork:\n  - url: '**/x'\n    status: 999\n---\n- launchApp\n");
+    assert!(e.contains("`status` must be 100 to 599, not 999"), "{e}");
+    let e = err("appId: a\nnetwork: '**/x'\n---\n- launchApp\n");
+    assert!(e.contains("`network` must be a list"), "{e}");
+}

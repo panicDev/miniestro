@@ -115,6 +115,8 @@ pub struct Runner<'a> {
     opts: RunOptions,
     js: Js,
     app_id: Option<String>,
+    /// The flow's `network:` mocks, handed to the device before its first step.
+    network: Vec<crate::device::NetworkMock>,
     flow_dir: PathBuf,
     steps: Vec<StepResult>,
     depth: usize,
@@ -158,6 +160,7 @@ impl<'a> Runner<'a> {
             opts,
             js,
             app_id: None,
+            network: Vec::new(),
             flow_dir: PathBuf::from("."),
             steps: vec![],
             depth: 0,
@@ -175,11 +178,19 @@ impl<'a> Runner<'a> {
         let start = Instant::now();
         let name = flow_name(flow);
         self.app_id = flow.config.app_id.clone();
+        self.network = flow.config.network.clone();
         if let Some(dir) = flow.path.as_ref().and_then(|p| p.parent()) {
             self.flow_dir = dir.to_path_buf();
         }
         self.js.set_module_dirs(vec![self.flow_dir.clone()]);
-        let mut error = self.setup_env(flow).err().map(|e| e.to_string());
+        // Handed over before the flow's first launch: a web page is armed with its answers
+        // before it loads. A device with no network to mock fails the flow here.
+        let mut error = None;
+        if !self.network.is_empty() {
+            let mocks = std::mem::take(&mut self.network);
+            error = self.dev.mock_network(mocks).err().map(|e| e.to_string());
+        }
+        error = error.or_else(|| self.setup_env(flow).err().map(|e| e.to_string()));
         let recording = error.is_none() && self.opts.video;
         if recording {
             let started = self

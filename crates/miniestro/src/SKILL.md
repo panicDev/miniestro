@@ -73,6 +73,31 @@ a description, a hint, or a child with one, and no two controls may share a name
 `- assertAccessible: {rules: [duplicateLabel]}` (`unlabeledClickable`, `duplicateLabel`). The
 failure lists each finding with its bounds, so a flow doubles as an accessibility test.
 
+## Answer the page's requests
+
+A web flow can answer its page's requests instead of the network, so a page under test needs no
+backend:
+
+```yaml
+appId: http://localhost:3000
+network:
+  - url: "**/api/users*"        # glob: `*` stays in a path segment, `**` crosses it
+    method: GET                 # any method when left out
+    status: 200                 # 200 when left out
+    body: '{"users": []}'
+    headers:
+      content-type: application/json
+---
+- launchApp
+- assertVisible: Ada
+```
+
+The first mock a request matches answers it. A request no mock matches goes to the network as
+usual. The `body` is served as `application/json` when it starts with `{` or `[`, and as text
+otherwise, unless a `headers` entry names a content type. The glob must cover the query string
+too (`**/api/users*`, not `**/api/users`). Chrome only for now: another browser fails the flow
+when it is asked to mock the network.
+
 ## When a flow fails
 
 The error names the command and the element. Run `miniestro hierarchy` on the screen it stopped

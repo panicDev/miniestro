@@ -5465,3 +5465,59 @@ fn zz_probe_handled() {
         eprintln!("PROBE {e}: {:?}", t.elapsed());
     }
 }
+
+#[test]
+fn a_page_request_is_answered_by_the_flow_s_network_mocks() {
+    let Some(path) = chrome() else { return };
+    let page = "<!doctype html><title>Mock</title><p id=hello>waiting</p><script>\
+fetch('/api/user').then(r=>r.json()).then(u=>{document.getElementById('hello').textContent=u.name})\
+.catch(()=>{document.getElementById('hello').textContent='error'})</script>";
+    let url = serve_by(move |path: &str| {
+        let (kind, body) = if path.starts_with("/api/user") {
+            ("application/json", r#"{"name":"Real"}"#)
+        } else {
+            ("text/html; charset=utf-8", page)
+        };
+        format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+    });
+    let mut d = WebDevice::launch(&path, true).unwrap();
+    let hello = |d: &mut WebDevice| {
+        d.evaluate("document.getElementById('hello').textContent")
+            .ok()
+            .and_then(|v| v.as_str().map(String::from))
+            .unwrap_or_default()
+    };
+    let shown = |d: &mut WebDevice, want: &str| {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while std::time::Instant::now() < deadline {
+            if hello(d) == want {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        false
+    };
+    launch(&mut d, &url, false);
+    assert!(
+        shown(&mut d, "Real"),
+        "the server's own answer: {}",
+        hello(&mut d)
+    );
+    d.mock_network(vec![miniestro::device::NetworkMock {
+        url: "**/api/user*".into(),
+        method: None,
+        status: 200,
+        body: r#"{"name":"Mocked"}"#.into(),
+        headers: vec![("content-type".into(), "application/json".into())],
+    }])
+    .unwrap();
+    launch(&mut d, &url, false);
+    assert!(
+        shown(&mut d, "Mocked"),
+        "the flow's answer, not the server's: {}",
+        hello(&mut d)
+    );
+}

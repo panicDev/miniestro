@@ -3925,3 +3925,18 @@ fn slow_mo_comes_from_the_command_line_then_the_config_and_is_off_by_default() {
         Duration::ZERO
     );
 }
+
+#[test]
+fn a_network_mock_on_a_device_that_cannot_answer_it_fails_the_flow() {
+    let mut d = app();
+    let r = run(
+        &mut d,
+        "appId: com.app\nnetwork:\n  - url: '**/api/users'\n---\n- launchApp\n",
+    );
+    assert_eq!(r.status, FlowStatus::Failed);
+    let e = r.error.unwrap_or_default();
+    assert!(
+        e.contains("network mocking is not supported on this device"),
+        "{e}"
+    );
+}
