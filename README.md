@@ -102,7 +102,10 @@ Global flags go before or after the command: `--device`, `--platform`,
 `miniestro test` also takes `-e/--env`, `--env-file`, `--include-tags`, `--exclude-tags`,
 `--format`, `--output`, `--config`, `--retries`, `--shard-split`, `--shard-all`, `--app-file`,
 `--video`, `--continuous`, `--find-timeout`, `--slow-mo`, `--debug-output`,
-`--update-screenshots`.
+`--update-screenshots`, `--failed`.
+
+`--failed` reruns only the flows that failed in the last run, recorded in
+`~/.miniestro/last-failed.json`, so a fix is checked against what actually broke.
 
 `--slow-mo MS` waits that long before each command, for watching a run or pacing a slow
 device. `slowMo: MS` in `config.yaml` does the same. The default of 0 leaves the pace to the app.

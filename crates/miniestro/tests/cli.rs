@@ -627,3 +627,34 @@ fn on_android_the_web_browser_is_the_package_miniestro_android_browser_names() {
         "&& am start -n com.android.chrome/com.google.android.apps.chrome.Main -d about:blank"
     ));
 }
+
+#[test]
+fn failed_reruns_the_last_runs_failures_not_the_paths_given() {
+    let o = miniestro(&["test", "--failed", "flows/"]);
+    assert!(!o.status.success());
+    assert!(
+        text(&o).contains("--failed reruns the flows of the last run: leave the paths out"),
+        "{}",
+        text(&o)
+    );
+}
+
+#[test]
+fn failed_with_nothing_recorded_says_to_run_once_first() {
+    let home = std::env::temp_dir().join(format!("miniestro-cli-home-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(&home).unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_miniestro"))
+        .args(["test", "--failed"])
+        .env("HOME", &home)
+        .env_remove("USERPROFILE")
+        .output()
+        .unwrap();
+    assert!(!o.status.success());
+    assert!(
+        text(&o).contains("no failed flows recorded") && text(&o).contains("miniestro test"),
+        "{}",
+        text(&o)
+    );
+    let _ = std::fs::remove_dir_all(home);
+}

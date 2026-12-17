@@ -1,7 +1,7 @@
 //! What `assertAccessible` reports: the controls on a screen that a name cannot reach, so a
 //! screen reader announces "button" and an agent's `tapOn` matches nothing.
 
-use crate::screen::{ScreenTree, CLICKABLE, LONG_CLICKABLE};
+use crate::screen::{ScreenTree, LONG_CLICKABLE};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Rule {

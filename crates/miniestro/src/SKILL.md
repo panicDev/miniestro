@@ -17,6 +17,7 @@ miniestro test flows/                 # every flow in a folder (config.yaml is h
 miniestro test login.yaml -e USER=me  # variables, visible as ${USER}
 miniestro test flows/ --format junit --output report.xml
 miniestro test flows/ --video         # a video of every flow in the debug output folder
+miniestro test --failed               # only the flows that failed last time
 miniestro lint flows/                 # check flows without a device
 miniestro --platform web test web/    # web flows in a headless Chrome (--headed to watch)
 ```
@@ -71,4 +72,5 @@ failure lists each finding with its bounds, so a flow doubles as an accessibilit
 
 The error names the command and the element. Run `miniestro hierarchy` on the screen it stopped
 on, compare the labels, and fix the selector (or wait for the element with
-`extendedWaitUntil`). Failure screenshots go to the debug output folder.
+`extendedWaitUntil`). Failure screenshots go to the debug output folder, and the reports carry
+their paths; `miniestro test --failed` reruns just those flows.

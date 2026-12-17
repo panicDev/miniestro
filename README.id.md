@@ -103,7 +103,10 @@ Flag global diletakkan sebelum atau sesudah perintah: `--device`, `--platform`,
 `miniestro test` juga menerima `-e/--env`, `--env-file`, `--include-tags`, `--exclude-tags`,
 `--format`, `--output`, `--config`, `--retries`, `--shard-split`, `--shard-all`, `--app-file`,
 `--video`, `--continuous`, `--find-timeout`, `--slow-mo`, `--debug-output`,
-`--update-screenshots`.
+`--update-screenshots`, `--failed`.
+
+`--failed` menjalankan ulang hanya flow yang gagal pada run terakhir, tercatat di
+`~/.miniestro/last-failed.json`, jadi perbaikan diuji tepat pada yang tadi rusak.
 
 `--slow-mo MS` menunggu selama itu sebelum setiap perintah, untuk mengamati jalannya run
 atau menemani perangkat yang lambat. `slowMo: MS` di `config.yaml` melakukan hal yang sama.

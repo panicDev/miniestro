@@ -1,6 +1,8 @@
 //! Suite reports: JUnit (Maestro's shape), JSON and HTML.
 
-use miniestro::report::{allure, escape, html, json, junit, summary, FlowReport, SuiteReport};
+use miniestro::report::{
+    allure, escape, html, json, junit, load_failed, save_failed, summary, FlowReport, SuiteReport,
+};
 use miniestro::runner::{FlowStatus, StepResult, StepStatus};
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -28,6 +30,8 @@ fn suite() -> SuiteReport {
                 error: None,
                 steps: vec![step("Tap on \"Sign in\"", StepStatus::Passed, None)],
                 tags: vec!["smoke".into()],
+                attempts: 1,
+                artifacts: vec![],
                 properties: props,
             },
             FlowReport {
@@ -42,6 +46,8 @@ fn suite() -> SuiteReport {
                     Some("Element not found: \"Pay & go\""),
                 )],
                 tags: vec![],
+                attempts: 1,
+                artifacts: vec![],
                 properties: BTreeMap::new(),
             },
         ],
@@ -220,7 +226,7 @@ fn json_and_allure_bytes_stay_the_same() {
     // Keys in sorted order, `statusDetails: {}` without an error: what tools have read so far.
     assert_eq!(
         json(&suite()),
-        r#"{"device":"emulator-5554","duration_ms":3750,"failed":1,"flows":[{"duration_ms":2500,"error":null,"file":"flows/login.yaml","name":"login","status":"passed","steps":[{"depth":1,"duration_ms":120,"error":null,"name":"Tap on \"Sign in\"","status":"passed"}],"tags":["smoke"]},{"duration_ms":1250,"error":"Element not found: \"Pay & go\"","file":"flows/checkout.yaml","name":"checkout <cart>","status":"failed","steps":[{"depth":1,"duration_ms":120,"error":"Element not found: \"Pay & go\"","name":"Tap on \"Pay & go\"","status":"failed"}],"tags":[]}],"passed":1,"suite":"Test Suite","wall_ms":4200}"#
+        r#"{"device":"emulator-5554","duration_ms":3750,"failed":1,"flows":[{"artifacts":[],"attempts":1,"duration_ms":2500,"error":null,"file":"flows/login.yaml","name":"login","status":"passed","steps":[{"depth":1,"duration_ms":120,"error":null,"name":"Tap on \"Sign in\"","status":"passed"}],"tags":["smoke"]},{"artifacts":[],"attempts":1,"duration_ms":1250,"error":"Element not found: \"Pay & go\"","file":"flows/checkout.yaml","name":"checkout <cart>","status":"failed","steps":[{"depth":1,"duration_ms":120,"error":"Element not found: \"Pay & go\"","name":"Tap on \"Pay & go\"","status":"failed"}],"tags":[]}],"passed":1,"suite":"Test Suite","wall_ms":4200}"#
     );
     let files = allure(&suite(), 1_700_000_000_000);
     assert_eq!(
@@ -272,4 +278,58 @@ fn escaping_drops_control_characters_but_newline_and_tab() {
         "a&#39;bc\td\ne&lt;f&gt;&amp;&quot;g"
     );
     assert_eq!(escape("café ✓ <"), "café ✓ &lt;");
+}
+
+#[test]
+fn a_failed_flow_carries_its_attempts_and_artifacts_into_every_report() {
+    let mut s = suite();
+    s.flows[1].attempts = 2;
+    s.flows[1].artifacts = vec!["out/checkout/failure.png".into()];
+    let v: serde_json::Value = serde_json::from_str(&json(&s)).unwrap();
+    assert_eq!(v["flows"][1]["attempts"], 2);
+    assert_eq!(v["flows"][1]["artifacts"][0], "out/checkout/failure.png");
+    let x = junit(&s);
+    assert!(
+        x.contains("<system-out>2 attempts\nout/checkout/failure.png\n</system-out>"),
+        "{x}"
+    );
+    let h = html(&s);
+    assert!(
+        h.contains(r#"href="file://out/checkout/failure.png""#),
+        "{h}"
+    );
+    assert!(h.contains("2 attempts"), "{h}");
+    let plain = json(&suite());
+    assert!(!plain.contains("out/checkout/failure.png"), "{plain}");
+    assert!(!junit(&suite()).contains("<system-out>"), "nothing to say");
+}
+
+fn temp(name: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("miniestro-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    d
+}
+
+#[test]
+fn the_failed_list_keeps_the_paths_that_rerun_needs() {
+    let dir = temp("failed-list");
+    save_failed(&dir, &suite().flows).unwrap();
+    assert_eq!(load_failed(&dir).unwrap(), ["flows/checkout.yaml"]);
+    let mut clean = suite();
+    clean.flows[1].status = FlowStatus::Passed;
+    save_failed(&dir, &clean.flows).unwrap();
+    let e = load_failed(&dir).unwrap_err();
+    assert!(
+        e.contains("passed"),
+        "a clean run leaves nothing to rerun: {e}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_missing_failed_list_says_which_file_and_what_to_run() {
+    let dir = temp("failed-list-missing");
+    let e = load_failed(&dir).unwrap_err();
+    assert!(e.contains("last-failed.json"), "{e}");
+    assert!(e.contains("miniestro test"), "{e}");
 }

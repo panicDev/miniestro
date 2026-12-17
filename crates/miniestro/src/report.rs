@@ -5,6 +5,7 @@ use crate::runner::{FlowStatus, StepResult, StepStatus};
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::fmt::Write;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 #[derive(Debug, Clone)]
@@ -16,6 +17,10 @@ pub struct FlowReport {
     pub error: Option<String>,
     pub steps: Vec<StepResult>,
     pub tags: Vec<String>,
+    /// How many times the flow ran: more than one when `--retries` retried it.
+    pub attempts: u32,
+    /// What was saved to show the failure: the screenshot and the screen's nodes.
+    pub artifacts: Vec<String>,
     pub properties: BTreeMap<String, String>,
 }
 
@@ -166,6 +171,16 @@ pub fn junit(s: &SuiteReport) -> String {
                 Esc(e),
                 Esc(e)
             );
+        }
+        if !f.artifacts.is_empty() || f.attempts > 1 {
+            let mut note = String::new();
+            if f.attempts > 1 {
+                let _ = writeln!(note, "{} attempts", f.attempts);
+            }
+            for a in &f.artifacts {
+                let _ = writeln!(note, "{a}");
+            }
+            let _ = writeln!(x, "      <system-out>{}</system-out>", Esc(&note));
         }
         x.push_str("    </testcase>\n");
     }
@@ -342,6 +357,8 @@ struct JsonStep<'a> {
 
 #[derive(Serialize)]
 struct JsonFlow<'a> {
+    artifacts: &'a [String],
+    attempts: u32,
     duration_ms: u64,
     error: &'a Option<String>,
     file: &'a str,
@@ -367,6 +384,8 @@ pub fn json(s: &SuiteReport) -> String {
         .flows
         .iter()
         .map(|f| JsonFlow {
+            artifacts: &f.artifacts,
+            attempts: f.attempts,
             duration_ms: f.duration.as_millis() as u64,
             error: &f.error,
             file: &f.file,
@@ -503,6 +522,23 @@ fn html_flow(h: &mut String, f: &FlowReport) {
         }
         h.push_str("</ol>");
     }
+    if !f.artifacts.is_empty() || f.attempts > 1 {
+        h.push_str("<p class=\"art\">");
+        if f.attempts > 1 {
+            let _ = write!(h, "{} attempts. ", f.attempts);
+        }
+        for (n, a) in f.artifacts.iter().enumerate() {
+            if n > 0 {
+                h.push_str(" | ");
+            }
+            let name = std::path::Path::new(a)
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| a.clone());
+            let _ = write!(h, r#"<a href="file://{}">{}</a>"#, Esc(a), Esc(&name));
+        }
+        h.push_str("</p>");
+    }
     h.push_str("</details>\n");
 }
 
@@ -566,4 +602,52 @@ pub fn html(s: &SuiteReport) -> String {
     html_group(&mut h, "Passed", &of(FlowStatus::Passed));
     h.push_str("</div></body></html>\n");
     h
+}
+
+/// `~/.miniestro`: a run's debug output folders and the failed flows of the last run.
+pub fn home_dir() -> PathBuf {
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join(".miniestro")
+}
+
+/// Where a run leaves the flow files that failed, for `--failed`.
+pub fn failed_path(root: &Path) -> PathBuf {
+    root.join("last-failed.json")
+}
+
+/// Record the flow files that failed under `root`, so the next `--failed` reruns them. Written
+/// even when nothing failed: an empty list clears the run before.
+pub fn save_failed(root: &Path, flows: &[FlowReport]) -> std::io::Result<()> {
+    let files: Vec<&str> = flows
+        .iter()
+        .filter(|f| f.status == FlowStatus::Failed && !f.file.is_empty())
+        .map(|f| f.file.as_str())
+        .collect();
+    std::fs::create_dir_all(root)?;
+    let body = serde_json::to_string(&files).unwrap_or_else(|_| "[]".into());
+    std::fs::write(failed_path(root), body)
+}
+
+/// The flow files the last run under `root` left failing. An error says what to run instead:
+/// a first run, or one that passed, has nothing to rerun.
+pub fn load_failed(root: &Path) -> Result<Vec<String>, String> {
+    let path = failed_path(root);
+    let text = std::fs::read_to_string(&path).map_err(|_| {
+        format!(
+            "no failed flows recorded in {} (run miniestro test once first)",
+            path.display()
+        )
+    })?;
+    let files: Vec<String> = serde_json::from_str(&text)
+        .map_err(|e| format!("{} is not a list of flows: {e}", path.display()))?;
+    if files.is_empty() {
+        return Err(format!(
+            "the last run recorded in {} passed (run miniestro test to run every flow)",
+            path.display()
+        ));
+    }
+    Ok(files)
 }

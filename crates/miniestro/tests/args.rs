@@ -104,6 +104,7 @@ fn test_takes_maestro_tests_options() {
         "--record",
         "--keep-animations",
         "--update-screenshots",
+        "--failed",
         "--plain",
     ]);
     assert_eq!(t.paths, [PathBuf::from("flows/"), PathBuf::from("b.yaml")]);
@@ -122,7 +123,14 @@ fn test_takes_maestro_tests_options() {
     assert_eq!(t.shard_split, Some(3));
     assert_eq!(t.shard_all, None);
     assert_eq!(t.app_file, [PathBuf::from("a.apk"), PathBuf::from("b.apk")]);
-    assert!(t.continuous && t.video && t.keep_animations && t.update_screenshots && t.no_ansi);
+    assert!(
+        t.continuous
+            && t.video
+            && t.keep_animations
+            && t.update_screenshots
+            && t.failed
+            && t.no_ansi
+    );
 }
 
 #[test]

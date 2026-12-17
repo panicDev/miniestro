@@ -932,12 +932,24 @@ fn continuous(cli: &Cli, a: &TestArgs) -> Result<u8> {
 fn test(cli: &Cli, a: &TestArgs) -> Result<u8> {
     // The whole run: connecting, installing and closing are time a user waits for.
     let started = std::time::Instant::now();
-    if a.paths.is_empty() {
+    let mut paths = a.paths.clone();
+    if a.failed {
+        if !paths.is_empty() {
+            bail!("--failed reruns the flows of the last run: leave the paths out");
+        }
+        // One folder for every run, not this run's timestamped debug folder.
+        paths = miniestro::report::load_failed(&miniestro::report::home_dir())
+            .map_err(|e| anyhow!("{e}"))?
+            .into_iter()
+            .map(PathBuf::from)
+            .collect();
+    }
+    if paths.is_empty() {
         bail!("give flow files or folders to run");
     }
     // Looked up once: collect takes what was found here.
-    let stats: Vec<_> = a.paths.iter().map(|p| std::fs::metadata(p).ok()).collect();
-    if let Some((p, _)) = a.paths.iter().zip(&stats).find(|(_, m)| m.is_none()) {
+    let stats: Vec<_> = paths.iter().map(|p| std::fs::metadata(p).ok()).collect();
+    if let Some((p, _)) = paths.iter().zip(&stats).find(|(_, m)| m.is_none()) {
         bail!("{} does not exist", p.display());
     }
     for apk in &a.app_file {
@@ -949,7 +961,7 @@ fn test(cli: &Cli, a: &TestArgs) -> Result<u8> {
         bail!("--analyze (Maestro's AI analysis) is not supported");
     }
     let mut sel = collect_stated(
-        &a.paths,
+        &paths,
         &stats,
         &a.include_tags,
         &a.exclude_tags,
@@ -1124,8 +1136,12 @@ fn test(cli: &Cli, a: &TestArgs) -> Result<u8> {
     );
     if failed > 0 {
         println!("Debug output: {}", output_root.display());
+        println!("Rerun the failures: miniestro test --failed");
     }
     write_report(&suite, &a.format, a.output.as_deref())?;
+    if let Err(e) = miniestro::report::save_failed(&miniestro::report::home_dir(), &suite.flows) {
+        eprintln!("could not record the failed flows: {e}");
+    }
     Ok(if failed == 0 { 0 } else { 1 })
 }
 
@@ -1220,10 +1236,12 @@ fn run_on_device(
                 ui.paint("33", &format!("Retrying {name} ({attempt} of {retries})"))
             );
         };
-        if result.status == FlowStatus::Failed {
-            save_failure(dev.as_mut(), &dir);
-        }
         let failed = result.status == FlowStatus::Failed;
+        let artifacts = if failed {
+            save_failure(dev.as_mut(), &dir)
+        } else {
+            Vec::new()
+        };
         reports.push(FlowReport {
             name: result.name,
             file: flow
@@ -1236,6 +1254,8 @@ fn run_on_device(
             error: result.error,
             steps: result.steps,
             tags: flow.config.tags.clone(),
+            attempts: attempt + 1,
+            artifacts,
             properties: flow.config.properties.clone(),
         });
         if failed && !continue_on_failure {
@@ -1265,10 +1285,14 @@ fn run_on_device(
 }
 
 /// A screenshot and the screen's nodes, to see what the flow saw when it failed.
-fn save_failure(dev: &mut dyn Device, dir: &Path) {
+fn save_failure(dev: &mut dyn Device, dir: &Path) -> Vec<String> {
     let _ = std::fs::create_dir_all(dir);
+    let mut saved = Vec::new();
     if let Ok(png) = dev.screenshot() {
-        let _ = std::fs::write(dir.join("failure.png"), png);
+        let png_path = dir.join("failure.png");
+        if std::fs::write(&png_path, png).is_ok() {
+            saved.push(png_path.display().to_string());
+        }
     }
     if let Ok(s) = dev.screen() {
         let lines: Vec<String> = s
@@ -1286,14 +1310,12 @@ fn save_failure(dev: &mut dyn Device, dir: &Path) {
                 )
             })
             .collect();
-        let _ = std::fs::write(
-            dir.join("screen.txt"),
-            lines.join(
-                "
-",
-            ),
-        );
+        let screen_path = dir.join("screen.txt");
+        if std::fs::write(&screen_path, lines.join("\n")).is_ok() {
+            saved.push(screen_path.display().to_string());
+        }
     }
+    saved
 }
 
 fn sanitize(name: &str) -> String {
@@ -1309,15 +1331,13 @@ fn sanitize(name: &str) -> String {
 }
 
 fn default_output_dir() -> PathBuf {
-    let home = std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("."));
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_secs() as i64;
-    home.join(".miniestro").join("tests").join(timestamp(secs))
+    miniestro::report::home_dir()
+        .join("tests")
+        .join(timestamp(secs))
 }
 
 /// `yyyy-MM-dd_HHmmss` in UTC.

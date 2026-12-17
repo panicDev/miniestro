@@ -78,6 +78,7 @@ pub struct TestArgs {
     pub video: bool,
     pub keep_animations: bool,
     pub update_screenshots: bool,
+    pub failed: bool,
     pub no_ansi: bool,
     pub headless: bool,
     pub flatten_debug_output: bool,
@@ -260,6 +261,10 @@ const TEST: &[Opt] = &[
     flag(
         "update-screenshots",
         "Record assertScreenshot reference images instead of comparing",
+    ),
+    flag(
+        "failed",
+        "Rerun the flows that failed in the run recorded in the debug output folder",
     ),
     Opt {
         aliases: &["plain"],
@@ -662,6 +667,7 @@ fn build(path: &[&Spec], global: Given, g: Given) -> Result<Cli, String> {
             video: g.flag("video"),
             keep_animations: g.flag("keep-animations"),
             update_screenshots: g.flag("update-screenshots"),
+            failed: g.flag("failed"),
             no_ansi: g.flag("no-ansi"),
             headless: g.flag("headless"),
             flatten_debug_output: g.flag("flatten-debug-output"),
