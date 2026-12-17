@@ -591,3 +591,19 @@ fn assert_accessible_takes_the_rules_to_check() {
         e.msg
     );
 }
+
+#[test]
+fn a_selector_takes_a_role_a_placeholder_and_a_test_id() {
+    let c = cmds(
+        "appId: a\n---\n- tapOn:\n    role: button\n    placeholder: Email\n    testId: submit\n",
+    );
+    let Cmd::TapOn(t) = &c[0] else { panic!() };
+    assert_eq!(t.selector.role.as_deref(), Some("button"));
+    assert_eq!(t.selector.placeholder.as_deref(), Some("Email"));
+    assert_eq!(t.selector.test_id.as_deref(), Some("submit"));
+    // Another key still reaches the same parse: the map is read whole.
+    let c = cmds("appId: a\n---\n- tapOn:\n    text: Go\n    role: button\n");
+    let Cmd::TapOn(t) = &c[0] else { panic!() };
+    assert_eq!(t.selector.text.as_deref(), Some("Go"));
+    assert_eq!(t.selector.role.as_deref(), Some("button"));
+}

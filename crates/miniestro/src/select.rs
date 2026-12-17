@@ -330,9 +330,30 @@ fn select_where(
                     return false;
                 }
             }
-            if let Some(p) = &id {
+            let by_id = |p: &Pattern| {
                 let short = e.id.rsplit_once('/').map(|(_, s)| s).unwrap_or(&e.id);
-                if e.id.is_empty() || !(p.matches(&e.id) || p.matches(short)) {
+                !e.id.is_empty() && (p.matches(&e.id) || p.matches(short))
+            };
+            if let Some(p) = &id {
+                if !by_id(p) {
+                    return false;
+                }
+            }
+            if let Some(p) = sel.test_id.as_deref().map(Pattern::cached) {
+                if !by_id(&p) {
+                    return false;
+                }
+            }
+            if let Some(r) = &sel.role {
+                // Each platform prints a kind its own way: `button`, `android.widget.Button`,
+                // `Button`. The last part of the class is the kind they share.
+                let kind = e.class.rsplit('.').next().unwrap_or(&e.class);
+                if !kind.eq_ignore_ascii_case(r.trim()) {
+                    return false;
+                }
+            }
+            if let Some(p) = sel.placeholder.as_deref().map(Pattern::cached) {
+                if !p.matches(&e.hint) {
                     return false;
                 }
             }

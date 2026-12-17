@@ -762,3 +762,80 @@ fn near_reads_the_id_when_the_selector_names_only_one() {
         "a selector naming nothing suggests nothing"
     );
 }
+
+#[test]
+fn role_names_a_kind_the_way_each_platform_prints_it() {
+    let mut web = n(0, "Send", [0, 0, 100, 40]);
+    web.class = "button".into();
+    let mut android = n(0, "Send", [0, 100, 100, 140]);
+    android.class = "android.widget.Button".into();
+    let mut ios = n(0, "Send", [0, 200, 100, 240]);
+    ios.class = "Button".into();
+    let s = screen(vec![web, android, ios]);
+    let role = |r: &str| Selector {
+        role: Some(r.into()),
+        ..Default::default()
+    };
+    assert_eq!(select(&s, &role("button")).unwrap(), [0, 1, 2]);
+    assert_eq!(select(&s, &role("BUTTON")).unwrap(), [0, 1, 2], "any case");
+    assert_eq!(
+        select(&s, &role("Button ")).unwrap(),
+        [0, 1, 2],
+        "space and all"
+    );
+    assert!(select(&s, &role("image")).unwrap().is_empty());
+}
+
+#[test]
+fn placeholder_matches_what_a_field_says_before_it_is_filled() {
+    let mut field = n(0, "", [0, 0, 300, 60]);
+    field.hint = "Email address".into();
+    let s = screen(vec![field, n(0, "Email", [0, 100, 300, 160])]);
+    let by = |p: &str| Selector {
+        placeholder: Some(p.into()),
+        ..Default::default()
+    };
+    assert_eq!(select(&s, &by("Email address")).unwrap(), [0]);
+    assert_eq!(
+        select(&s, &by("Email.*")).unwrap(),
+        [0],
+        "a whole-value regex, as text is"
+    );
+    assert!(select(&s, &by("Password")).unwrap().is_empty());
+}
+
+#[test]
+fn test_id_is_the_id_a_page_or_an_app_gives_its_control() {
+    let mut email = n(0, "Email", [0, 0, 300, 60]);
+    email.id = "com.example:id/email".into();
+    let s = screen(vec![email]);
+    let by = |i: &str| Selector {
+        test_id: Some(i.into()),
+        ..Default::default()
+    };
+    assert_eq!(
+        select(&s, &by("email")).unwrap(),
+        [0],
+        "the part after the /"
+    );
+    assert_eq!(select(&s, &by("com.example:id/email")).unwrap(), [0]);
+    assert!(select(&s, &by("password")).unwrap().is_empty());
+}
+
+#[test]
+fn a_role_alone_does_not_match_what_another_key_would_not() {
+    // Keys narrow together: a role and a placeholder both have to hold.
+    let mut a = n(0, "", [0, 0, 100, 40]);
+    a.class = "input".into();
+    a.hint = "Search".into();
+    let mut b = n(0, "", [0, 100, 100, 140]);
+    b.class = "input".into();
+    b.hint = "Email".into();
+    let s = screen(vec![a, b]);
+    let both = Selector {
+        role: Some("input".into()),
+        placeholder: Some("Search".into()),
+        ..Default::default()
+    };
+    assert_eq!(select(&s, &both).unwrap(), [0]);
+}

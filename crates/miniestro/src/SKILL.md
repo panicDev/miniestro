@@ -55,9 +55,14 @@ appId: com.example.app
       - tapOn: Allow
 ```
 
+A selector takes `text` (a whole-label regex), `id`, `role` (the control's kind: a web tag, an
+Android or iOS class), `placeholder` (what a field says before it is filled) and `testId`
+(`data-testid` on the web, the resource id on Android), plus `index`, the state keys and the
+relative ones; an element has to hold every key given.
+
 Also: `back`, `pressKey`, `swipe`, `eraseText`, `hideKeyboard`, `extendedWaitUntil`,
-`assertNotVisible`, `assertTrue`, `assertAccessible`, `copyTextFrom`, `pasteText`, `setClipboard`, `takeScreenshot`,
-`runScript` / `evalScript` (JavaScript, with `http`, `faker` and `require`), `repeat`, `retry`,
+`assertNotVisible`, `assertTrue`, `assertAccessible`, `copyTextFrom`, `pasteText`,
+`setClipboard`, `takeScreenshot`, `runScript` / `evalScript` (JavaScript, with `http`, `faker` and `require`), `repeat`, `retry`,
 `openLink`, `setLocation`, `setPermissions`, `setAirplaneMode`, `setDarkMode`, and
 maestro-runner's `wait`, `runShell`, `dragAndDrop`, `openNotifications`, `acceptAlert`,
 `dismissAlert`, and `runFlow` with `else`.

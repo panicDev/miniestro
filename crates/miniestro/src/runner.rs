@@ -1136,6 +1136,9 @@ impl<'a> Runner<'a> {
         Ok(std::borrow::Cow::Owned(Selector {
             text: ex(&s.text)?,
             id: ex(&s.id)?,
+            role: ex(&s.role)?,
+            placeholder: ex(&s.placeholder)?,
+            test_id: ex(&s.test_id)?,
             index: ex(&s.index)?,
             below: sub(&s.below)?,
             above: sub(&s.above)?,
@@ -2378,6 +2381,15 @@ pub fn describe_selector(s: &Selector) -> String {
     if let Some(id) = &s.id {
         parts.push(format!("id: {id}"));
     }
+    for (name, v) in [
+        ("role", &s.role),
+        ("placeholder", &s.placeholder),
+        ("testId", &s.test_id),
+    ] {
+        if let Some(v) = v {
+            parts.push(format!("{name}: {v}"));
+        }
+    }
     if let Some(i) = &s.index {
         parts.push(format!("index: {i}"));
     }
@@ -2881,6 +2893,9 @@ fn has_expansion(s: &Selector) -> bool {
     let nested = |o: &Option<Box<Selector>>| o.as_deref().is_some_and(has_expansion);
     text(&s.text)
         || text(&s.id)
+        || text(&s.role)
+        || text(&s.placeholder)
+        || text(&s.test_id)
         || text(&s.index)
         || [
             &s.below,

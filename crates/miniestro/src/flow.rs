@@ -60,6 +60,12 @@ pub struct Step {
 pub struct Selector {
     pub text: Option<String>,
     pub id: Option<String>,
+    /// The control's kind (`button`, `Button`): a web tag, an Android class's tail, an iOS class.
+    pub role: Option<String>,
+    /// What a field says before it is filled: the web's placeholder, a device's hint.
+    pub placeholder: Option<String>,
+    /// The id a page or an app gives its control: the web's data-testid, Android's resource id.
+    pub test_id: Option<String>,
     pub index: Option<String>,
     pub enabled: Option<bool>,
     pub checked: Option<bool>,
@@ -860,6 +866,9 @@ fn selector_fields(f: &Fields) -> FlowResult<Selector> {
     let mut s = Selector {
         text: f.str("text")?,
         id: f.str("id")?,
+        role: f.str("role")?,
+        placeholder: f.str("placeholder")?,
+        test_id: f.str("testId")?,
         index: f.str("index")?,
         enabled: f.bool("enabled")?,
         checked: f.bool("checked")?,

@@ -262,10 +262,7 @@ const TEST: &[Opt] = &[
         "update-screenshots",
         "Record assertScreenshot reference images instead of comparing",
     ),
-    flag(
-        "failed",
-        "Rerun the flows that failed in the run recorded in the debug output folder",
-    ),
+    flag("failed", "Rerun the flows that failed in the last run"),
     Opt {
         aliases: &["plain"],
         ..flag("no-ansi", "Plain output, no colours")
