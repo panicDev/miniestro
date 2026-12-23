@@ -519,9 +519,15 @@ mod ios {
     }
 }
 
-/// Connects to a device of the run's platform: an Android device over adb, or a booted iOS
-/// simulator.
+/// Connects to a device of the run's platform: an Android device over adb, an iOS
+/// simulator, or an apksim instance named `apksim:PORT` (its control channel).
 fn connect(platform: &str, serial: &str, animations_off: bool) -> Result<Box<dyn Device>> {
+    if let Some(port) = serial.strip_prefix("apksim:") {
+        let port: u16 = port
+            .parse()
+            .map_err(|_| anyhow!("apksim port `{port}` is not a number (apksim:PORT)"))?;
+        return Ok(Box::new(miniestro::apksim::ApksimDevice::connect(port)?));
+    }
     Ok(match platform {
         "ios" => ios::connect(serial)?,
         "web" => Box::new(miniestro::web::connect(serial)?),
@@ -557,7 +563,23 @@ fn pick_devices(cli: &Cli, want: usize) -> Result<Vec<String>> {
             return Ok(named);
         }
     }
-    let mut connected = if ios { ios::devices()? } else { devices()? };
+    // A device named here or by MINIESTRO_DEVICE is taken as named, before any listing: an
+    // apksim instance is not in adb's list (its connect is the check).
+    let named: Option<Vec<String>> = cli
+        .device
+        .clone()
+        .or_else(|| std::env::var("MINIESTRO_DEVICE").ok())
+        .map(|list| list.split(',').map(|s| s.trim().to_string()).collect());
+    let apksim_only = named
+        .as_ref()
+        .is_some_and(|l| !l.is_empty() && l.iter().all(|d| d.starts_with("apksim:")));
+    let mut connected = if apksim_only {
+        Vec::new()
+    } else if ios {
+        ios::devices()?
+    } else {
+        devices()?
+    };
     if !ios
         && connected.is_empty()
         && cli.device.is_none()
@@ -568,8 +590,8 @@ fn pick_devices(cli: &Cli, want: usize) -> Result<Vec<String>> {
             Duration::from_secs(300),
         )?);
     }
-    let chosen: Vec<String> = match &cli.device {
-        Some(list) => list.split(',').map(|s| s.trim().to_string()).collect(),
+    let chosen: Vec<String> = match named {
+        Some(list) => list,
         None => connected.iter().take(want.max(1)).cloned().collect(),
     };
     if chosen.is_empty() {
@@ -583,7 +605,7 @@ fn pick_devices(cli: &Cli, want: usize) -> Result<Vec<String>> {
         );
     }
     for d in &chosen {
-        if !connected.contains(d) {
+        if !d.starts_with("apksim:") && !connected.contains(d) {
             bail!(
                 "device {d} is not connected ({}: {})",
                 if ios {
@@ -1502,5 +1524,64 @@ mod tests {
             serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
         assert_eq!(state["port"], 4242);
         assert_eq!(state["token"], one.as_str());
+    }
+
+    /// An apksim serial is taken as named (an apksim instance is not in adb's list) and the
+    /// device connects to the control channel it names.
+    #[test]
+    fn an_apksim_serial_is_chosen_without_a_listing_and_connects() {
+        let l = TcpListener::bind(std::net::SocketAddr::from(([127, 0, 0, 1], 0))).unwrap();
+        let port = l.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (mut s, _) = l.accept().unwrap();
+            let mut line = String::new();
+            std::io::BufRead::read_line(&mut std::io::BufReader::new(&mut s), &mut line).unwrap();
+            assert_eq!(line.trim_end(), "auth -");
+            std::io::Write::write_all(&mut s, b"ok\r\n").unwrap();
+        });
+        let cli = miniestro::args::Cli {
+            device: Some(format!("apksim:{port}")),
+            auto_start_emulator: false,
+            start_emulator: None,
+            platform: "android".into(),
+            headed: false,
+            emulate: None,
+            command: miniestro::args::Command::Devices,
+        };
+        assert_eq!(
+            pick_devices(&cli, 1).unwrap(),
+            vec![format!("apksim:{port}")]
+        );
+        let d = connect("android", &format!("apksim:{port}"), false).unwrap();
+        assert_eq!(d.platform(), "apksim");
+        server.join().unwrap();
+    }
+
+    /// MINIESTRO_DEVICE names a device the same way --device does.
+    #[test]
+    fn miniestro_device_env_names_an_apksim_instance() {
+        let env = miniestro::testing::env_gate();
+        // A process-wide env write: safe in a single-threaded test.
+        unsafe { std::env::set_var("MINIESTRO_DEVICE", "apksim:7400") };
+        let cli = miniestro::args::Cli {
+            device: None,
+            auto_start_emulator: false,
+            start_emulator: None,
+            platform: "android".into(),
+            headed: false,
+            emulate: None,
+            command: miniestro::args::Command::Devices,
+        };
+        assert_eq!(pick_devices(&cli, 1).unwrap(), vec!["apksim:7400"]);
+        miniestro::testing::remove_env(&env, "MINIESTRO_DEVICE");
+    }
+
+    #[test]
+    fn an_apksim_serial_with_a_port_that_is_not_a_number_is_an_error() {
+        let err = match connect("android", "apksim:seven", false) {
+            Ok(_) => panic!("connect should have failed"),
+            Err(e) => e.to_string(),
+        };
+        assert!(err.contains("is not a number"), "{err}");
     }
 }
