@@ -37,6 +37,7 @@ miniestro lint flows/                              # check flows without a devic
 miniestro hierarchy                                # what is on screen now
 miniestro --platform web test web-flows/           # headless Chrome (`url:` in the flow)
 miniestro --platform ios test flows/               # an iOS simulator, on a Mac
+miniestro --device apksim:7400 test flows/         # a local apksim instance, one app
 ```
 
 ## Why miniestro?
@@ -75,11 +76,17 @@ devices, and a restart of the device agent if it dies mid-run.
 | Android | Devices and emulators, through a Java agent on the device (no Gradle, no app install) |
 | iOS | Simulators, through an XCUITest bundle built on first use. Needs a Mac with Xcode |
 | Web | Chrome over the DevTools Protocol, headless unless `--headed`. Firefox over WebDriver BiDi |
+| apksim | A local apksim instance (`apksim --control 7400 app.apk`): one app, driven over its loopback TCP control channel. `--device apksim:PORT` or `MINIESTRO_DEVICE=apksim:PORT` |
 
 On iOS a simulator has no airplane mode, no Back key, no volume keys, and cannot set the camera
 or notification permissions: those are the app's to ask for, as in Maestro. On the web a flow
 names its page with `url:` where a phone flow has `appId:`; `--emulate pixel-7` gives the page a
 phone's size, touch and user agent.
+
+An apksim instance is one app already running its APK: taps, swipes, keys, text, the accessibility
+screen tree, screenshots, permissions and `appearance` go over its control channel; the app the
+instance serves is the only one `launchApp` can restart, and clearing app data is `ctl.py erase`
+out of band.
 
 ## Commands
 

@@ -5,6 +5,7 @@ pub mod adb_wire;
 pub mod agent;
 pub mod android;
 pub mod android_device;
+pub mod apksim;
 pub mod args;
 pub mod bidi;
 pub mod chrome;

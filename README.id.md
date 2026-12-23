@@ -82,6 +82,11 @@ dan tidak bisa mengatur permission kamera atau notifikasi: itu urusan app untuk 
 di Maestro. Di web, flow menyebut halamannya dengan `url:` di tempat flow ponsel memakai
 `appId:`; `--emulate pixel-7` memberi halaman ukuran, sentuhan dan user agent ponsel.
 
+Instance apksim adalah satu app yang sudah menjalankan APK-nya: tap, swipe, tombol, teks, tree
+layar dari accessibility, screenshot, permission, dan `appearance` lewat kanal kontrolnya; app
+yang dilayani instance adalah satu-satunya yang bisa `launchApp` restart, dan menghapus data app
+adalah `ctl.py erase` di luar kanal.
+
 ## Perintah
 
 | Perintah | Fungsinya |
