@@ -1,6 +1,6 @@
 # miniestro
 
-Drive Android emulators, real phones, iOS simulators and desktop browsers from one CLI, one MCP server and one flow file.
+Drive Android emulators, real phones, iOS simulators, desktop browsers and local apksim instances from one CLI, one MCP server and one flow file.
 
 ## Commands
 
