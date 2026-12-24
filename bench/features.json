@@ -67,7 +67,8 @@
         {"key": "extraWait", "label": "extra: fixed wait / sleep command", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}, "notes": {"speedrun": "left out by design (docs/flows.md)", "maestro": "no sleep command; extendedWaitUntil with a timeout is the nearest"}},
         {"key": "extraDragAndDrop", "label": "extra: dragAndDrop", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}},
         {"key": "extraRunShell", "label": "extra: runShell on the host", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}},
-        {"key": "extraNotifications", "label": "extra: openNotifications / acceptAlert / dismissAlert", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}}
+        {"key": "extraNotifications", "label": "extra: openNotifications / acceptAlert / dismissAlert", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}},
+        {"key": "networkMocks", "label": "extra: flow-level network mocks", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}, "notes": {"miniestro": "a web flow's `network:` answers matching page requests (url glob, method, status, headers, body)"}}
       ]
     },
     {
@@ -87,7 +88,7 @@
         {"key": "sel.traits", "label": "traits", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},
         {"key": "sel.offscreen", "label": "off-screen and hidden nodes excluded (Maestro's filterOutOfBounds)", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"maestro": "the original filterOutOfBounds behaviour"}},
         {"key": "sel.css", "label": "css selectors (web, Android WebView)", "support": {"miniestro": "no", "speedrun": "no", "maestro": "partial"}, "notes": {"maestro": "web drivers only; not Android WebView (Filters.css, CdpWebDriver.kt)"}},
-        {"key": "sel.web", "label": "web selectors (role, placeholder, testId...)", "support": {"miniestro": "no", "speedrun": "no", "maestro": "no"}, "notes": {"miniestro": "no role / placeholder / testId keys; as in Maestro's web mode, id falls back to data-testid and text matches a field's placeholder", "maestro": "no role / placeholder / testId keys in YamlElementSelector"}},
+        {"key": "sel.web", "label": "web selectors (role, placeholder, testId...)", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}, "notes": {"miniestro": "role, placeholder and testId keys on the web; id falls back to data-testid and text matches a field's placeholder", "maestro": "no role / placeholder / testId keys in YamlElementSelector"}},
         {"key": "sel.flutter", "label": "Flutter semantics fallback", "support": {"miniestro": "no", "speedrun": "no", "maestro": "no"}, "notes": {"maestro": "no fallback; Flutter semantics only via the accessibility tree"}}
       ]
     },
@@ -120,6 +121,7 @@
         {"key": "pl.iosSim", "label": "iOS simulator", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}, "notes": {"miniestro": "through an XCUITest agent it builds on first use (Xcode needed)"}},
         {"key": "pl.iosDevice", "label": "iOS device", "support": {"miniestro": "no", "speedrun": "no", "maestro": "no"}, "notes": {"maestro": "2.11.0 fails early: physical iOS devices not yet supported (CHANGELOG)"}},
         {"key": "pl.web", "label": "Web browser (Chrome)", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "yes"}, "notes": {"miniestro": "--platform web: Chrome over the DevTools Protocol, headless or --headed, desktop or emulating a phone (--emulate), or Chrome on an Android device over adb (tests/device_web.rs)", "maestro":"Chrome via Selenium / CDP web drivers"}},
+        {"key": "pl.apksim", "label": "apksim instance (local APK control channel)", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "no"}, "notes": {"miniestro": "--device apksim:PORT drives one app over its loopback TCP control channel"}},
         {"key": "pl.cloud", "label": "Cloud device farms (Appium)", "support": {"miniestro": "no", "speedrun": "no", "maestro": "partial"}, "notes": {"maestro": "own Maestro Cloud (maestro cloud); no Appium farms"}},
         {"key": "pl.hostWindows", "label": "Runs natively on Windows", "support": {"miniestro": "yes", "speedrun": "no", "maestro": "yes"}, "notes": {"speedrun": "POSIX only (core:sys/posix)", "maestro": "JVM app runs on Windows for Android; iOS needs macOS"}},
         {"key": "pl.hostLinux", "label": "Runs on Linux", "support": {"miniestro": "yes", "speedrun": "yes", "maestro": "yes"}},

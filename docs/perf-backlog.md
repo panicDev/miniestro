@@ -51,8 +51,10 @@ Each change was made test-first:
 - For pure refactors, the existing suite was the safety net, run green before and after.
 - Gains measured on the emulator are noted where they were measured.
 
-**Done (37):**
-1, 2, 3, 4, 7, 8, 9, 10, 11, 13, 15, 16, 17, 18, 19, 20, 22, 23, 24, 26, 27, 29, 30, 32, 34, 35, 37, 40, 41, 55, 69, 70, 81, 82, 87, 95, and 25 (already in place: `write_frame` sends one buffer).
+**Done (38):**
+1, 2, 3, 4, 7, 8, 9, 10, 11, 13, 15, 16, 17, 18, 19, 20, 22, 23, 24, 26, 27, 29, 30, 32, 34, 35, 37, 40, 41, 47, 55, 69, 70, 81, 82, 87, 95, and 25 (already in place: `write_frame` sends one buffer).
+
+47 keeps the agent a run leaves alive: its port and token sit in `~/.miniestro/agent-<serial hash>.json`, and the next start asks it for `info` (within 500 ms) instead of starting a new one. A different build's agent, or one that died, is started afresh. Tests: `tests/agent_kept.rs`, plus the device tests in `tests/device_agent.rs`.
 
 Measured on the same emulator, median of 7 runs, with the benchmark's reset between runs:
 - App launch went from 2255 ms to 1330 ms.
@@ -82,11 +84,10 @@ The diagnostics also show that a settle waits for the app's own last event plus 
 - 59: a first empty read already returns.
 - 61: the `id` pattern is only built when the selector has one.
 
-**Not done (44):**
-21, 38, 39, 46, 47, 48, 50–54, 56, 58, 60, 62–68, 71–78, 80, 85, 86, 88–94, 96–100.
+**Not done (43):**
+21, 38, 39, 46, 48, 50–54, 56, 58, 60, 62–68, 71–78, 80, 85, 86, 88–94, 96–100.
 
 Each of these is worth under ~5 ms per pass by its estimate, or zero in the benchmark, except:
-- 47 (keep the agent between runs): zero in the benchmark, which kills agents between runs; it needs a version handshake.
 - 58 (reuse the screen between assertions): Compose sends no events, so it needs care.
 - 48 (skip hints on non-editable nodes): it could change which element a selector matches.
 - 78 (a shorter no-change wait after drags): it saves 200 ms only at the end of a list, which the benchmark never reaches, and a list that loads more on scroll may answer late.

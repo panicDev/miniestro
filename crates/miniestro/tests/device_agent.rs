@@ -85,6 +85,7 @@ fn an_agent_that_quits_lets_go_of_its_uiautomation() {
         let mut agent = AndroidAgent::start(&adb).unwrap();
         agent.client().ping().unwrap();
         assert!(held(), "the agent holds a UiAutomation");
+        agent.client().quit();
         drop(agent);
         let quit = std::time::Instant::now();
         while held() && quit.elapsed() < std::time::Duration::from_secs(20) {}
@@ -104,7 +105,7 @@ fn an_agent_starts_right_after_the_last_one_stopped() {
     // turning animations off, while the device is still settling from all of it.
     let Some(adb) = device() else { return };
     for i in 0..10 {
-        adb.shell("am start -W -n com.android.settings/.Settings >/dev/null; pm clear com.android.settings >/dev/null; for k in window_animation_scale transition_animation_scale animator_duration_scale; do settings put global $k 1; done; input keyevent KEYCODE_HOME").unwrap();
+        adb.shell("p=$(pidof miniestro-agent) && kill $p; am start -W -n com.android.settings/.Settings >/dev/null; pm clear com.android.settings >/dev/null; for k in window_animation_scale transition_animation_scale animator_duration_scale; do settings put global $k 1; done; input keyevent KEYCODE_HOME").unwrap();
         let start = std::time::Instant::now();
         let mut agent =
             AndroidAgent::start_with(&adb, true).unwrap_or_else(|e| panic!("start {i}: {e:#}"));
@@ -150,7 +151,7 @@ fn the_agent_reports_the_display_when_it_starts() {
 }
 
 #[test]
-fn dropping_the_agent_returns_at_once_and_the_agent_goes() {
+fn dropping_the_agent_returns_at_once_and_the_agent_stays_for_the_next_run() {
     let Some(adb) = device() else { return };
     let agent = AndroidAgent::start_with(&adb, false).unwrap();
     let t = std::time::Instant::now();
@@ -160,19 +161,20 @@ fn dropping_the_agent_returns_at_once_and_the_agent_goes() {
         "drop took {:?}",
         t.elapsed()
     );
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    while !adb
+    let pid = adb
         .shell("pidof miniestro-agent || true")
         .unwrap()
         .trim()
-        .is_empty()
-    {
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the agent is still running"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    }
+        .to_string();
+    assert!(!pid.is_empty(), "the agent stays for the next run");
+    let mut again = AndroidAgent::start_with(&adb, false).unwrap();
+    again.client().ping().unwrap();
+    assert_eq!(
+        pid,
+        adb.shell("pidof miniestro-agent || true").unwrap().trim(),
+        "the next start reached the same agent"
+    );
+    again.client().quit();
 }
 
 #[test]

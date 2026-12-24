@@ -105,6 +105,42 @@ fn the_shipped_matrix_claims_the_web_platform_miniestro_has() {
 }
 
 #[test]
+fn the_shipped_matrix_claims_the_features_the_code_ships() {
+    let text = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../bench/features.json"
+    ))
+    .unwrap();
+    let m: FeatureMatrix = serde_json::from_str(&text).unwrap();
+    let feature = |key: &str| {
+        m.categories
+            .iter()
+            .flat_map(|c| &c.features)
+            .find(|f| f.key == key)
+            .unwrap_or_else(|| panic!("{key} is missing from the matrix"))
+    };
+    let web = feature("sel.web");
+    assert_eq!(web.support["miniestro"], FeatureSupport::Yes);
+    assert!(
+        web.notes
+            .get("miniestro")
+            .is_some_and(|n| n.contains("role")
+                && n.contains("placeholder")
+                && n.contains("testId")),
+        "sel.web says which keys miniestro takes: {:?}",
+        web.notes.get("miniestro")
+    );
+    assert_eq!(
+        feature("pl.apksim").support["miniestro"],
+        FeatureSupport::Yes
+    );
+    assert_eq!(
+        feature("networkMocks").support["miniestro"],
+        FeatureSupport::Yes
+    );
+}
+
+#[test]
 fn each_feature_is_a_medal_event_and_no_support_wins_nothing() {
     let m: FeatureMatrix = serde_json::from_str(SAMPLE).unwrap();
     let events = feature_scores(&m);

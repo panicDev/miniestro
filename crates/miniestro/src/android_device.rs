@@ -118,8 +118,8 @@ impl Drop for AndroidDevice {
     fn drop(&mut self) {
         // An action held back for a settle that never came still happens.
         let _ = self.flush();
-        // An agent still starting finishes, and is stopped with the device: left to start on
-        // its own, it would hold the UiAutomation the next agent asks for.
+        // An agent still starting finishes its start, and is kept for the next run like one
+        // that was already up.
         if let Boot::Starting(_) = self.agent {
             let _ = self.agent();
         }

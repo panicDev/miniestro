@@ -51,8 +51,10 @@ Setiap perubahan dibuat test-first:
 - Untuk refactor murni, suite yang ada jadi jaring pengaman, dijalankan hijau sebelum dan sesudah.
 - Keuntungan yang diukur di emulator dicatat di tempat pengukurannya.
 
-**Selesai (37):**
-1, 2, 3, 4, 7, 8, 9, 10, 11, 13, 15, 16, 17, 18, 19, 20, 22, 23, 24, 26, 27, 29, 30, 32, 34, 35, 37, 40, 41, 55, 69, 70, 81, 82, 87, 95, dan 25 (sudah ada: `write_frame` mengirim satu buffer).
+**Selesai (38):**
+1, 2, 3, 4, 7, 8, 9, 10, 11, 13, 15, 16, 17, 18, 19, 20, 22, 23, 24, 26, 27, 29, 30, 32, 34, 35, 37, 40, 41, 47, 55, 69, 70, 81, 82, 87, 95, dan 25 (sudah ada: `write_frame` mengirim satu buffer).
+
+47 menjaga agent yang ditinggalkan satu run tetap hidup: port dan token-nya ada di `~/.miniestro/agent-<serial hash>.json`, dan start berikutnya meminta `info` (dalam 500 ms) alih-alih memulai yang baru. Agent dari build lain, atau yang sudah mati, akan dimulai ulang. Test: `tests/agent_kept.rs`, ditambah test device di `tests/device_agent.rs`.
 
 Diukur di emulator yang sama, median dari 7 run, dengan reset benchmark di antara run:
 - Peluncuran app turun dari 2255 ms ke 1330 ms.
@@ -82,11 +84,10 @@ Diagnostik juga menunjukkan bahwa settle menunggu event terakhir app itu sendiri
 - 59: baca kosong pertama sudah langsung kembali.
 - 61: pattern `id` hanya dibangun bila selector punya `id`.
 
-**Belum dikerjakan (44):**
-21, 38, 39, 46, 47, 48, 50–54, 56, 58, 60, 62–68, 71–78, 80, 85, 86, 88–94, 96–100.
+**Belum dikerjakan (43):**
+21, 38, 39, 46, 48, 50–54, 56, 58, 60, 62–68, 71–78, 80, 85, 86, 88–94, 96–100.
 
 Masing-masing menurut perkiraan bernilai di bawah ~5 ms per pass, atau nol di benchmark, kecuali:
-- 47 (menjaga agent tetap hidup antar run): nol di benchmark, yang mematikan agent antar run; ia butuh handshake versi.
 - 58 (memakai ulang screen antar assertion): Compose tidak mengirim event, jadi perlu hati-hati.
 - 48 (melewati hint pada node yang tidak editable): bisa mengubah elemen mana yang dicocokkan selector.
 - 78 (tunggu tanpa perubahan yang lebih pendek setelah drag): menghemat 200 ms hanya di ujung daftar, yang tidak pernah dicapai benchmark, dan daftar yang memuat lagi saat di-scroll bisa menjawab terlambat.

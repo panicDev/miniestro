@@ -329,6 +329,56 @@ pub fn local_port_for(serial: &str) -> u16 {
     20000 + (fnv1a(serial.as_bytes()) % 10000) as u16
 }
 
+/// The agent a run left running on a device: enough to reach it again without starting one.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct KeptAgent {
+    pub port: u16,
+    pub token: String,
+    pub agent_hash: String,
+}
+
+/// Where a serial's kept agent record lives under `root`: one file per serial.
+pub fn kept_path(root: &Path, serial: &str) -> PathBuf {
+    root.join(format!("agent-{:016x}.json", fnv1a(serial.as_bytes())))
+}
+
+/// Writes the agent this run started, for the next run on the same device.
+pub fn save_kept(root: &Path, serial: &str, kept: &KeptAgent) -> std::io::Result<()> {
+    std::fs::create_dir_all(root)?;
+    let body = serde_json::to_string(kept).unwrap_or_default();
+    std::fs::write(kept_path(root, serial), body)
+}
+
+/// The agent the last run on `serial` left, when its record is readable.
+pub fn load_kept(root: &Path, serial: &str) -> Option<KeptAgent> {
+    let text = std::fs::read_to_string(kept_path(root, serial)).ok()?;
+    serde_json::from_str(&text).ok()
+}
+
+/// How long the agent a last run left may take to answer before this run starts its own.
+const KEPT_WAIT: Duration = Duration::from_millis(500);
+
+/// The agent the last run on `adb`'s device left, when this build started it and it answers
+/// `info` within `KEPT_WAIT`. A different build's agent, or one that died, gives `None`.
+pub fn reconnect_kept(adb: &Adb, root: &Path) -> Option<AndroidAgent> {
+    let kept = load_kept(root, &adb.serial)?;
+    if kept.agent_hash != AGENT_HASH {
+        return None;
+    }
+    let addr: SocketAddr = ([127, 0, 0, 1], kept.port).into();
+    let mut client = AgentClient::connect(addr, &kept.token).ok()?;
+    client.set_timeout(Some(KEPT_WAIT)).ok()?;
+    let info = client.call(serde_json::json!({ "op": "info" })).ok()?;
+    client.set_timeout(Some(Duration::from_secs(60))).ok()?;
+    Some(AndroidAgent {
+        adb: adb.clone(),
+        child: AgentShell::Nothing,
+        client,
+        display: display_from(&info),
+        stopped: false,
+    })
+}
+
 const ANIMATION_KEYS: &str =
     "window_animation_scale transition_animation_scale animator_duration_scale";
 
@@ -362,6 +412,15 @@ impl AndroidAgent {
             );
         }
         fine_timer();
+        let root = crate::report::home_dir();
+        if let Some(agent) = reconnect_kept(adb, &root) {
+            steps.mark("agent reused");
+            if animations_off {
+                let _ =
+                    crate::adb_wire::AdbWire::local().shell(&adb.serial, &animations_off_script());
+            }
+            return Ok(agent);
+        }
         let remote = format!("/data/local/tmp/{AGENT_NAME}-{AGENT_HASH}.jar");
         let token = new_token();
         let port = local_port_for(&adb.serial);
@@ -453,6 +512,15 @@ impl AndroidAgent {
                 .context("the agent does not answer")?;
             agent.display = display_from(&info);
         }
+        let _ = save_kept(
+            &root,
+            &adb.serial,
+            &KeptAgent {
+                port: local_port,
+                token: token.clone(),
+                agent_hash: AGENT_HASH.into(),
+            },
+        );
         Ok(agent)
     }
 
@@ -592,9 +660,9 @@ impl Drop for AndroidAgent {
         if self.stopped {
             return;
         }
-        // The agent exits on its own; the next start stops one that did not. The forward stays
-        // for the next run, which rebinds it.
-        self.client.quit();
+        // The agent stays for the next run: it reaches it with the kept token and starts a
+        // fresh one (stopping this) when the build changed. The start's shell stream is let go;
+        // its output was read to the listening line.
         self.child.kill();
     }
 }
